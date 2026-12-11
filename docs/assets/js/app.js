@@ -1504,7 +1504,7 @@ function matchTreatment(raw) {
             '.suburb-map-toggle{display:inline-flex;align-items:center;gap:.3rem;cursor:pointer;font-size:.82rem;color:var(--clr-gray-600,#475569);margin-left:.25rem;user-select:none;}',
             '.suburb-map-toggle input{cursor:pointer;width:15px;height:15px;}',
             '.suburb-map:not([hidden]){display:block;width:100%;height:280px;border-radius:var(--radius-lg,10px);margin-bottom:.75rem;z-index:0;}',
-            '@media (max-width:640px){.suburb-map{height:220px;}}',
+            '@media (max-width:640px){.suburb-map:not([hidden]){height:220px;}}',
           ].join('');
           document.head.appendChild(s);
         }
