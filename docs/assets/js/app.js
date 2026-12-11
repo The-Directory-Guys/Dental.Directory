@@ -849,7 +849,7 @@ function matchTreatment(raw) {
           if (searchMode === 'practitioner') {
             if (!(d.practitionerNames || []).some(n => n.toLowerCase().includes(q))) return false;
           } else {
-            const matchesName = d.name.toLowerCase().includes(q);
+            const matchesName = d.name.toLowerCase().includes(q) || (d.suburb || '').toLowerCase().includes(q);
             const matchesService = d.services.some(s => s.toLowerCase().includes(q));
             const matchesPractitioner = (d.practitionerNames || []).some(n => n.toLowerCase().includes(q));
             if (!matchesName && !matchesService && !matchesPractitioner) return false;
@@ -1367,7 +1367,10 @@ function matchTreatment(raw) {
             .sort((a, b) => a.localeCompare(b))
             .slice(0, 5);
 
-          const clinicHits = allDentists.filter(d => d.name.toLowerCase().includes(lower)).slice(0, 8);
+          // Name matches first, then clinics located in a matching suburb/town
+          const nameHits = allDentists.filter(d => d.name.toLowerCase().includes(lower));
+          const suburbHits = allDentists.filter(d => !nameHits.includes(d) && (d.suburb || '').toLowerCase().includes(lower));
+          const clinicHits = nameHits.concat(suburbHits).slice(0, 8);
           if (!locHits.length && !clinicHits.length) { acd.hidden = true; return; }
 
           let html = '';
