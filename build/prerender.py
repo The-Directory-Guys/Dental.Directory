@@ -370,6 +370,27 @@ def get_hygienist_price(pricing: list) -> int | None:
     return None
 
 
+_PAYMENT_KEYWORDS = [
+    'q card', 'afterpay', 'zip', 'laybuy', 'winz', 'work and income', 'southern cross', 'nib',
+    'acc', 'gem visa', 'gem finance', 'farmers', 'credit card', 'visa', 'mastercard',
+    'eftpos', 'cash', 'payment plan', 'instalment', 'installment', 'interest-free',
+    'supergold', 'gold card', 'humm', 'genoapay', 'partpay', 'flexicare',
+    'health nz', 'teen dental', 'lumino dental plan', 'dental plan', 'membership plan',
+]  # keep in step with PAYMENT_KEYWORDS in docs/assets/js/app.js
+
+
+def _is_payment(service: str) -> bool:
+    s = (service or '').lower()
+    return any(re.search(r'(?<![a-z0-9])' + re.escape(k) + r'(?![a-z0-9])', s) for k in _PAYMENT_KEYWORDS)
+
+
+def _real_price_count(pricing: list) -> int:
+    """Distinct treatments with a dollar amount or a bare "Free" (matches realPriceCount in app.js)."""
+    return len({p["service"].lower().strip() for p in pricing
+                if not _is_payment(p["service"])
+                and re.search(r'\$\s?\d|^\s*free\s*$', p.get("price", "") or "", re.I)})
+
+
 def pricing_summary_html(pricing: list) -> str:
     if not pricing:
         return '<div class="pricing-summary pricing-summary--muted">No prices listed</div>'
@@ -383,9 +404,9 @@ def pricing_summary_html(pricing: list) -> str:
     if parts:
         sep = '<span class="pricing-summary__sep">·</span>'
         return f'<div class="pricing-summary">💰 {sep.join(parts)}</div>'
-    has_dollar = any(_first_dollar(p.get("price", "")) is not None for p in pricing)
-    if has_dollar:
-        return '<div class="pricing-summary pricing-summary--muted">💰 Pricing available</div>'
+    n = _real_price_count(pricing)
+    if n:
+        return f'<div class="pricing-summary pricing-summary--muted">💰 Prices listed for {n} treatment{"" if n == 1 else "s"}</div>'
     return '<div class="pricing-summary pricing-summary--muted">No prices listed</div>'
 
 

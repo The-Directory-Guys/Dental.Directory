@@ -521,9 +521,10 @@
    Website: https://www.healthpoint.co.nz/dentistry/general-dentist/time-dental/
 
 
-36. Warrington Dental [no data]
+36. Warrington Dental [verified]
    Status:  [ ]
    Website: https://www.healthpoint.co.nz/dentistry/general-dentist/warrington-dental/ [no individual website — switched to Healthpoint fallback; warringtondental.com is a US practice]
+   - Exam / checkup: $75 (includes x-rays) [verified 11/12/26]
 
 
 37. Yaldhurst Dental [scraped]

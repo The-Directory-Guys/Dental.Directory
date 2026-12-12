@@ -485,6 +485,7 @@ async function fetchSingleClinicReviews(clinicId) {
 
     return data
       .map(r => ({
+        id: r.id,
         name: r.author || 'Verified Patient',
         date: r.date_text || 'Recently',
         rating: r.rating || 5,

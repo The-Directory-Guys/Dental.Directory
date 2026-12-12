@@ -503,6 +503,14 @@ function matchTreatment(raw) {
     'supergold': 'SuperGold card discounts may apply — ask the practice for details.',
     'gold card': 'SuperGold card discounts may apply — ask the practice for details.',
   };
+  // Number of distinct treatments with an actual price: a dollar amount, or a
+  // label that is just "Free". Payment methods, funding schemes and text-only
+  // rows ("Price on application", "Available") don't count, so a card never
+  // claims prices when there are none.
+  const realPriceCount = d => new Set((d.pricing || [])
+    .filter(p => !isPaymentMethod(p) && /\$\s?\d|^\s*free\s*$/i.test(p.price || ''))
+    .map(p => (p.service || '').toLowerCase().trim())).size;
+
   const isPaymentMethod = p => {
     const s = (p.service || '').toLowerCase();
     return PAYMENT_KEYWORDS.some(k => {
@@ -663,8 +671,9 @@ function matchTreatment(raw) {
         }
         if (parts.length > 0) {
           pricingPreview = `<div class="pricing-summary">${parts.map(p => `<div class="pricing-line">💰 ${p}</div>`).join('')}</div>`;
-        } else if (d.pricing.some(p => p.price && p.price !== '—' && !isPaymentMethod(p))) {
-          pricingPreview = `<div class="pricing-summary pricing-summary--muted">💰 Pricing available</div>`;
+        } else if (realPriceCount(d) > 0) {
+          const n = realPriceCount(d);
+          pricingPreview = `<div class="pricing-summary pricing-summary--muted">💰 Prices listed for ${n} treatment${n === 1 ? '' : 's'}</div>`;
         } else {
           pricingPreview = `<div class="pricing-summary pricing-summary--muted">No prices listed</div>`;
         }
@@ -2840,6 +2849,7 @@ function matchTreatment(raw) {
             <p class="review-card__text">${r.text}</p>
             ${mentionHTML}
             ${replyHTML}
+            ${r.id ? `<button type="button" class="review-card__report" data-review-id="${r.id}" data-review-author="${esc(r.name)}">Report this review</button>` : ''}
           </div>`;
       }).join('');
       const practPattern = practitionerFilter ? _practPatterns.find(pp => pp.cardId === practitionerFilter) : null;
@@ -3160,6 +3170,11 @@ function matchTreatment(raw) {
 
   let selectedLocation = null;
   let locSuggestTimer;
+  let lastClinicMatches = { q: '', clinics: [] };
+
+  function goToClinic(c) {
+    window.location.href = `dentist.html?id=${c.id}&region=${encodeURIComponent(c.region || '')}`;
+  }
 
   function hideLocationDropdown() {
     if (locationDropdown) locationDropdown.hidden = true;
@@ -3171,6 +3186,7 @@ function matchTreatment(raw) {
       Promise.resolve(getLocationSuggestions(q)),
       fetchClinicSuggestions(q)
     ]);
+    lastClinicMatches = { q, clinics };
     if (!locs.length && !clinics.length) { hideLocationDropdown(); return; }
 
     const pinIcon = `<svg class="location-dropdown__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>`;
@@ -3199,7 +3215,7 @@ function matchTreatment(raw) {
       el.addEventListener('mousedown', e => {
         e.preventDefault();
         if (el.dataset.type === 'clinic') {
-          window.location.href = `dentist.html?id=${el.dataset.id}&region=${encodeURIComponent(el.dataset.region)}`;
+          goToClinic({ id: el.dataset.id, region: el.dataset.region });
         } else {
           selectLocation(el.dataset.name, parseFloat(el.dataset.lat), parseFloat(el.dataset.lng));
         }
@@ -3291,13 +3307,39 @@ function matchTreatment(raw) {
       return;
     }
 
-    // No location set — nudge the input
+    // Typed text but nothing picked from the list: use the best match.
+    // A location match wins (keeps the old behaviour for place names); else a
+    // single clinic match goes straight to that clinic; several clinic
+    // matches keep the list open so the user can choose.
+    const typed = locationInput ? locationInput.value.trim() : '';
+    if (typed.length >= 2) {
+      const locs = getLocationSuggestions(typed);
+      const exact = locs.find(l => l.name.toLowerCase() === typed.toLowerCase());
+      const clinics = lastClinicMatches.q === typed ? lastClinicMatches.clinics : await fetchClinicSuggestions(typed);
+      const exactClinic = clinics.find(c => c.name.toLowerCase() === typed.toLowerCase());
+      if (exact || (locs.length && !clinics.length)) {
+        const l = exact || locs[0];
+        window.location.href = `nearby.html?lat=${l.lat}&lng=${l.lng}${qParam}`;
+        return;
+      }
+      if (exactClinic || clinics.length === 1) { goToClinic(exactClinic || clinics[0]); return; }
+      if (clinics.length || locs.length) {
+        await showLocationDropdown(typed);
+        if (nearMeStatus) {
+          nearMeStatus.textContent = 'Choose a location or clinic from the list.';
+          setTimeout(() => { if (nearMeStatus) nearMeStatus.textContent = ''; }, 3000);
+        }
+        return;
+      }
+    }
+
+    // No location set, nudge the input
     if (locationInput) {
       locationInput.classList.add('smart-search__input--nudge');
       locationInput.focus();
       setTimeout(() => locationInput.classList.remove('smart-search__input--nudge'), 600);
     }
-    nearMeStatus.textContent = 'Enter a location or use your location below.';
+    nearMeStatus.textContent = 'Enter a location or clinic name, or use your location below.';
     setTimeout(() => { if (nearMeStatus) nearMeStatus.textContent = ''; }, 3000);
   }
 

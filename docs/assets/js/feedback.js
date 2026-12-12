@@ -87,6 +87,69 @@
     const submit   = document.getElementById('fb-submit');
 
     let foundIt = null;
+    let sent = false;          // a row has been saved for this answer
+    let autoTrigger = null;    // 'back' or 'timer' when the panel opened by itself
+
+    // ---- Automatic prompt ----
+    // Asks once per visit, at the moment someone has just judged a result:
+    // after viewing a clinic page and coming back to a listing. On phones a
+    // 60-second fallback covers people who never open a clinic page.
+    // Anyone who answers isn't asked automatically again for 30 days.
+    const SS_VIEWED = 'dc_fb_viewed_clinic';
+    const SS_SHOWN  = 'dc_fb_auto_shown';
+    const LS_DONE   = 'dc_fb_answered_at';
+    const DAY = 864e5;
+    const path = window.location.pathname;
+    const isClinicPage  = path.startsWith('/clinic/') || path.endsWith('/dentist.html');
+    const isListingPage = !!document.getElementById('dentist-grid') || path.endsWith('/nearby.html');
+    const store = (st, k, v) => { try { return v === undefined ? st.getItem(k) : st.setItem(k, v); } catch (_) { return null; } };
+
+    if (isClinicPage) store(sessionStorage, SS_VIEWED, '1');
+
+    function autoOpen(trigger) {
+      if (!panel.hidden || store(sessionStorage, SS_SHOWN)) return;
+      const answered = +store(localStorage, LS_DONE) || 0;
+      if (Date.now() - answered < 30 * DAY) return;
+      store(sessionStorage, SS_SHOWN, '1');
+      autoTrigger = trigger;
+      panel.hidden = false;
+      tab.setAttribute('aria-expanded', 'true');
+    }
+
+    if (isListingPage) {
+      // pageshow also fires when Back restores the page from the browser cache
+      window.addEventListener('pageshow', () => {
+        if (store(sessionStorage, SS_VIEWED)) setTimeout(() => autoOpen('back'), 800);
+      });
+    }
+    if ((isListingPage || isClinicPage) && window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      setTimeout(() => autoOpen('timer'), 60000);
+    }
+
+    // Saves the answer. Called on Submit, and also when someone answers
+    // Yes/No but then closes the panel or leaves, so that answer isn't lost.
+    function send(extra) {
+      if (sent || foundIt === null) return;
+      sent = true;
+      store(localStorage, LS_DONE, String(Date.now()));
+      const body = Object.assign({
+        page_url: path + (autoTrigger ? `?auto=${autoTrigger}` : ''),
+        found_it: foundIt,
+        user_agent: navigator.userAgent,
+      }, extra || {});
+      return fetch(`${SUPABASE_URL}/rest/v1/feedback`, {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'apikey': ANON_KEY,
+          'Authorization': `Bearer ${ANON_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal',
+        },
+        body: JSON.stringify(body),
+      }).catch(() => {});
+    }
+    window.addEventListener('pagehide', () => send());
 
     wrapper.querySelectorAll('.fb-stars').forEach(initStars);
 
@@ -125,25 +188,11 @@
         if (v > 0 && el.dataset.field !== 'overall') aspects[el.dataset.field] = v;
       });
 
-      try {
-        await fetch(`${SUPABASE_URL}/rest/v1/feedback`, {
-          method: 'POST',
-          headers: {
-            'apikey': ANON_KEY,
-            'Authorization': `Bearer ${ANON_KEY}`,
-            'Content-Type': 'application/json',
-            'Prefer': 'return=minimal',
-          },
-          body: JSON.stringify({
-            page_url: window.location.pathname,
-            found_it: foundIt,
-            comment: comment.value.trim() || null,
-            overall_rating: overall,
-            aspect_ratings: Object.keys(aspects).length ? aspects : null,
-            user_agent: navigator.userAgent,
-          }),
-        });
-      } catch (_) { /* fail silently */ }
+      await send({
+        comment: comment.value.trim() || null,
+        overall_rating: overall,
+        aspect_ratings: Object.keys(aspects).length ? aspects : null,
+      });
 
       s2.hidden = true;
       s3.hidden = false;
@@ -155,12 +204,18 @@
     });
 
     function close() {
+      if (!s2.hidden) {         // answered Yes/No but closed without submitting
+        send();
+        setTimeout(reset, 350);
+      }
       panel.hidden = true;
       tab.setAttribute('aria-expanded', 'false');
     }
 
     function reset() {
       foundIt = null;
+      sent = false;
+      autoTrigger = null;
       s1.hidden = false;
       s2.hidden = true;
       s3.hidden = true;
@@ -228,10 +283,98 @@
     }, { passive: true });
   }
 
+  // ---- "Report this review" ----
+  // Review cards on clinic pages carry a .review-card__report button. Clicking
+  // it opens a short form inside the card; reports are saved to the feedback
+  // table with "?report_review=<id>" on page_url so they can be found later.
+  function initReviewReports() {
+    if (!document.getElementById('rr-css')) {
+      const st = document.createElement('style');
+      st.id = 'rr-css';
+      st.textContent = [
+        '.review-card__report{background:none;border:none;padding:0;margin-top:.6rem;font-size:.75rem;color:#94a3b8;cursor:pointer;text-decoration:underline;}',
+        '.review-card__report:hover{color:#475569;}',
+        '.rr-form{margin-top:.75rem;padding:.75rem;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;font-size:.85rem;}',
+        '.rr-form label{display:block;font-weight:600;margin:.5rem 0 .25rem;color:#334155;}',
+        '.rr-form select,.rr-form textarea,.rr-form input{width:100%;box-sizing:border-box;padding:.4rem .5rem;border:1px solid #cbd5e1;border-radius:6px;font:inherit;background:#fff;}',
+        '.rr-actions{display:flex;gap:.5rem;margin-top:.75rem;}',
+        '.rr-actions button{padding:.4rem .9rem;border-radius:6px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font:inherit;}',
+        '.rr-actions .rr-send{background:#0d9488;border-color:#0d9488;color:#fff;}',
+        '.rr-note{color:#64748b;font-size:.78rem;margin:.25rem 0 0;}',
+        '.rr-done{margin-top:.6rem;font-size:.82rem;color:#0f766e;}',
+      ].join('');
+      document.head.appendChild(st);
+    }
+
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.review-card__report');
+      if (btn) {
+        const card = btn.closest('.review-card');
+        if (card.querySelector('.rr-form')) return;
+        const form = document.createElement('div');
+        form.className = 'rr-form';
+        form.innerHTML = `
+          <label>What's wrong with this review?</label>
+          <select class="rr-reason">
+            <option>This review is about me and I didn't write it</option>
+            <option>The visit described didn't happen (fake review)</option>
+            <option>It contains personal or private information</option>
+            <option>It's offensive or inappropriate</option>
+            <option>Other</option>
+          </select>
+          <label>Details <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
+          <textarea class="rr-details" rows="2"></textarea>
+          <label>Your email <span style="font-weight:400;color:#94a3b8">(optional)</span></label>
+          <input type="email" class="rr-email" autocomplete="email">
+          <p class="rr-note">Leave your email if you'd like us to tell you what we did.</p>
+          <div class="rr-actions">
+            <button type="button" class="rr-send">Send report</button>
+            <button type="button" class="rr-cancel">Cancel</button>
+          </div>`;
+        btn.hidden = true;
+        btn.after(form);
+        form.querySelector('.rr-cancel').addEventListener('click', () => { form.remove(); btn.hidden = false; });
+        form.querySelector('.rr-send').addEventListener('click', async (ev) => {
+          ev.target.disabled = true;
+          const reason  = form.querySelector('.rr-reason').value;
+          const details = form.querySelector('.rr-details').value.trim();
+          const email   = form.querySelector('.rr-email').value.trim();
+          const comment = [
+            `REVIEW REPORT: review ${btn.dataset.reviewId} by ${btn.dataset.reviewAuthor}`,
+            `Reason: ${reason}`,
+            details ? `Details: ${details}` : '',
+            email ? `Contact: ${email}` : '',
+          ].filter(Boolean).join('\n');
+          try {
+            await fetch(`${SUPABASE_URL}/rest/v1/feedback`, {
+              method: 'POST',
+              headers: {
+                'apikey': ANON_KEY,
+                'Authorization': `Bearer ${ANON_KEY}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'return=minimal',
+              },
+              body: JSON.stringify({
+                page_url: `${window.location.pathname}?report_review=${btn.dataset.reviewId}`,
+                comment,
+                user_agent: navigator.userAgent,
+              }),
+            });
+          } catch (_) { /* still thank them; nothing else to do */ }
+          const done = document.createElement('p');
+          done.className = 'rr-done';
+          done.textContent = "Thanks, we've received your report and will look into it.";
+          form.replaceWith(done);
+        });
+      }
+    });
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { init(); initToTop(); });
+    document.addEventListener('DOMContentLoaded', () => { init(); initToTop(); initReviewReports(); });
   } else {
     init();
     initToTop();
+    initReviewReports();
   }
 })();

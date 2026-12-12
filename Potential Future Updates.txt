@@ -16,6 +16,11 @@ CLINICS WITH HTTP (NOT SECURE) WEBSITES — photos may not load on HTTPS pages
    - Only show once per session to avoid being annoying
    - Exit intent (mouse leaving browser) as a fallback trigger on desktop;
      60-second timer as fallback on mobile (exit intent doesn't work on mobile)
+   - STATUS: built 2026-12-12, not yet pushed. The existing Feedback panel now
+     opens by itself after Back from a clinic page (or after 60s on phones),
+     once per visit, not again for 30 days after answering. Yes/No is saved
+     even if the panel is closed without submitting. Automatic prompts are
+     saved with "?auto=back" / "?auto=timer" on page_url. Skipped exit intent.
 
 
 2. Calendar Availability
@@ -32,6 +37,14 @@ CLINICS WITH HTTP (NOT SECURE) WEBSITES — photos may not load on HTTPS pages
    - Some clinic cards show "Pricing Available" even when the data is not useful
      (e.g. only payment/insurance info scraped, no actual dollar amounts)
    - Should only show "Pricing Available" when at least one real price can be extracted
+   - STATUS: built 2026-12-12, not yet pushed. Cards now show "Prices listed
+     for N treatments" only when a real dollar amount (or "Free") exists,
+     else "No prices listed" (app.js + build/prerender.py). Also repaired 22
+     price labels whose dollar amounts were stripped at import (backup in
+     supabase/backups/price_label_dollar_fix_20261212_175822.json). The
+     remaining 20 damaged rows (payment-terms notes etc.) were re-checked
+     against clinic websites and fixed 2026-12-12 (backup
+     price_notes_fix_20261212_180643.json).
 
 6. Review Translation
    - Allow users to translate non-English reviews into English
@@ -48,3 +61,82 @@ CLINICS WITH HTTP (NOT SECURE) WEBSITES — photos may not load on HTTPS pages
      slider/dropdown
    - Check whether the mapping library in use (nearby.html) supports an
      editable/draggable circle overlay out of the box
+   - STATUS: done 2026-12-12. Drag handle on the circle edge on both
+     nearby.html and the region-page suburb map (commit afdb8c2c)
+
+8. Cloudflare in Front of GitHub Pages
+   - Put Cloudflare in front of dentalcompare.co.nz (currently GitHub Pages
+     direct) to add bot detection and rate limiting against bulk scraping
+     of clinic/price data - GitHub Pages itself has no rate-limiting
+     controls, so this is the only lever that constrains scraping of the
+     rendered pages themselves (API-level restrictions can't touch this)
+   - Steps: add the domain to a free Cloudflare account, change nameservers
+     at the registrar to Cloudflare's, turn on the orange "Proxied" toggle
+     on the GitHub-pointing DNS records, set SSL/TLS mode to "Full" (avoids
+     a redirect-loop gotcha with GitHub's own HTTPS enforcement), then
+     enable Bot Fight Mode + a rate-limiting rule under Security
+   - Pure DNS/dashboard change, no repo changes needed
+   - STATUS: in progress 2026-11-15. Rollback if needed: in Crazy Domains'
+     Nameservers screen, remove colin.ns.cloudflare.com / piper.ns.cloudflare.com
+     and re-add ns1.crazydomains.com / ns2.crazydomains.com (Crazy Domains'
+     standard default nameservers). All DNS records (GitHub A records, Titan
+     email MX/SPF/DKIM, Resend DKIM) were confirmed present and correctly
+     carried over into Cloudflare before switching.
+
+9. More Specific Service Names
+   - Rename the services shown on clinic listings and filters to be more
+     specific (e.g. "General Dentistry" is broad and tells patients little)
+   - Review the current service list and aliases (SERVICE_ALIASES in
+     app.js) before renaming, so existing filters and data still match
+
+10. Search by Practice Name on the Home Page
+   - Let patients type a clinic name into the home page search and go
+     straight to that practice, not only search by location or treatment
+   - Region pages already suggest clinics by name as you type; the home
+     page search could reuse that behaviour across all regions
+   - STATUS: built 2026-12-12, not yet pushed. The Location box already
+     suggested clinics, so it was relabelled "Location or clinic" and Enter
+     now goes to a clinic when the text matches one (index.html, app.js)
+
+
+SMALLER TASKS (added 2026-12-12)
+--------------------------------
+- Booking labels: push the rename of "Online booking" to "Online calendar
+  booking (pick your own time)" and "Online appointment request form"
+  (app.js and manage.html, local only). Wait until the booking-system
+  website scan is done and calendar clinics are tagged, so clinics with a
+  real calendar don't show as request-form only.
+- Lumino listings not matched to Lumino's booking directory:
+  - Renamed web addresses, have a calendar: Lumino Glenfield (745), Lumino
+    Hastings (1524), Lumino Porirua (2264). Nelson Prosthodontics (1648)
+    may be Lumino Nelson, check first. Andrew Middlemiss Dental (2279)
+    looks like The Terrace Dental Practice, which has a calendar.
+  - Check: Lumino Dental on the Shore (744), Lumino Rotorua Ranolf Street
+    (1159), Lumino Proudmouth Takapuna (2996), Kidz-Teeth Meadowbank (723),
+    Tooth Fairy Dental (1224, may no longer be Lumino), Lumino Support
+    Office (755, head office, probably remove).
+  - Two "Lumino Implant Centre" listings (2385 Remuera, 746 Orewa), may be
+    a duplicate.
+- Blenheim duplicate: Smilewise Ltd (2939) and Blenheim Denture Studio
+  (2940) share 71 Alfred Street and 03 578 4344. Find out which name is
+  current and merge or remove the other.
+- No-website clinic email: choose the website price (replace [PRICE] in
+  nowebsite_body.txt), then send to the 10 clinics in
+  nowebsite_targets.txt the week of 14 Dec. Full list of 202 clinics
+  without a website: "Clinics without websites.csv" (about 190 are phone
+  only).
+- Palms Dental (1395): two test claims ("Claude Test (please ignore)",
+  example.com addresses) still pending, reject them.
+- Expenses sheet: fill in the NZD amounts for the six Outscraper charges
+  (USD) from the bank statement, and find the Anthropic subscription and
+  API credit receipts.
+- JJY Dental (714): email removed as it belonged to another business;
+  phone 09 486 2875 to get their real email.
+- Clinic locations: 77 clinics still have approximate map pins (49 sit on
+  their suburb's centre point), so distances can be 1-2 km out. Mostly
+  offices in CBD towers and shopping centres that OpenStreetMap couldn't
+  match, plus 6 wrong matches that were rejected. List with addresses:
+  "Clinics with approximate locations.csv". Best fix: Google Geocoding API
+  (needs GOOGLE_MAPS_API_KEY in .env; ~80 lookups, within the free
+  allowance). 132 other clinics were moved to their street address on
+  2026-12-12 (backup supabase/backups/clinic_locations_20261212_185505.json).
