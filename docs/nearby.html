@@ -298,20 +298,7 @@
 
         const params = new URLSearchParams(window.location.search);
 
-        // haversineKm now comes from geo_utils.js (shared with app.js's region-page logic)
-
-        // Point at `distKm` from [lat, lng] along `bearingDeg` (0 = north, 90 = east)
-        function destPoint(lat, lng, bearingDeg, distKm) {
-          const R = 6371;
-          const brng = bearingDeg * Math.PI / 180;
-          const lat1 = lat * Math.PI / 180, lng1 = lng * Math.PI / 180;
-          const lat2 = Math.asin(Math.sin(lat1) * Math.cos(distKm / R) + Math.cos(lat1) * Math.sin(distKm / R) * Math.cos(brng));
-          const lng2 = lng1 + Math.atan2(
-            Math.sin(brng) * Math.sin(distKm / R) * Math.cos(lat1),
-            Math.cos(distKm / R) - Math.sin(lat1) * Math.sin(lat2)
-          );
-          return [lat2 * 180 / Math.PI, lng2 * 180 / Math.PI];
-        }
+        // haversineKm and destPoint come from geo_utils.js (shared with app.js's region-page logic)
 
         // Reflects a drag-resized radius in the dropdown, adding a one-off
         // custom option when it doesn't match a preset (5/10/20/50).

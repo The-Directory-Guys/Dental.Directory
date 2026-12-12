@@ -603,6 +603,7 @@ function matchTreatment(raw) {
     let suburbMap = null;
     let suburbMapMarkers = [];
     let suburbMapCircle = null;
+    let suburbMapHandle = null;
     let leafletLoadPromise = null;
     let activeLanguages = [];
     let activeServices = [];
@@ -755,11 +756,36 @@ function matchTreatment(raw) {
       suburbMapMarkers.forEach(m => suburbMap.removeLayer(m));
       suburbMapMarkers = [];
       if (suburbMapCircle) suburbMap.removeLayer(suburbMapCircle);
+      if (suburbMapHandle) suburbMap.removeLayer(suburbMapHandle);
 
-      suburbMapCircle = L.circle([selectedSuburbLoc.lat, selectedSuburbLoc.lng], {
+      const { lat: cLat, lng: cLng } = selectedSuburbLoc;
+      suburbMapCircle = L.circle([cLat, cLng], {
         radius: suburbRadiusKm * 1000,
         color: '#0d9488', fillColor: '#0d9488', fillOpacity: 0.06, weight: 1.5, dashArray: '6 4'
       }).addTo(suburbMap);
+
+      // Drag handle on the circle's east edge: resizes the circle live, then
+      // applies the new radius (whole km, 1-100) to the list on release.
+      suburbMapHandle = L.marker(destPoint(cLat, cLng, 90, suburbRadiusKm), {
+        draggable: true,
+        title: 'Drag to resize search radius',
+        zIndexOffset: 1000,
+        icon: L.divIcon({
+          className: '',
+          html: '<div style="width:16px;height:16px;background:#fff;border:3px solid #0d9488;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:grab;"></div>',
+          iconSize: [16, 16], iconAnchor: [8, 8]
+        })
+      }).addTo(suburbMap);
+      suburbMapHandle.on('drag', e => {
+        const p = e.target.getLatLng();
+        suburbMapCircle.setRadius(haversineKm(cLat, cLng, p.lat, p.lng) * 1000);
+      });
+      suburbMapHandle.on('dragend', e => {
+        const p = e.target.getLatLng();
+        suburbRadiusKm = Math.min(100, Math.max(1, Math.round(haversineKm(cLat, cLng, p.lat, p.lng))));
+        updateSuburbRadiusUI();
+        renderWithReset();
+      });
 
       const icon = suburbMapPinIcon();
       const inRadius = allDentists.filter(d =>
@@ -778,10 +804,8 @@ function matchTreatment(raw) {
         suburbMapMarkers.push(marker);
       });
 
-      suburbMap.fitBounds(
-        L.latLngBounds([[selectedSuburbLoc.lat, selectedSuburbLoc.lng], ...inRadius.map(d => [d.lat, d.lng])]),
-        { padding: [30, 30], maxZoom: 15 }
-      );
+      // Fit the whole search circle so its drag handle is always on screen
+      suburbMap.fitBounds(suburbMapCircle.getBounds(), { padding: [20, 20], maxZoom: 15 });
     }
 
     // Opens (and lazily initialises) the suburb-radius map when the "Show map" toggle is checked.
@@ -1236,7 +1260,22 @@ function matchTreatment(raw) {
         const label = chip.querySelector('.suburb-radius-chip-label');
         if (label) label.textContent = `Showing clinics near ${selectedSuburbLoc.name}, within`;
         const sel = chip.querySelector('.suburb-radius-chip-select');
-        if (sel) sel.value = String(suburbRadiusKm);
+        if (sel) {
+          // A drag-resized radius (e.g. 13 km) gets a one-off option so the
+          // dropdown shows it; picking a preset again removes it.
+          const custom = sel.querySelector('option[data-custom]');
+          if (custom) custom.remove();
+          const val = String(suburbRadiusKm);
+          if (!sel.querySelector(`option[value="${val}"]`)) {
+            const opt = document.createElement('option');
+            opt.value = val;
+            opt.textContent = `${val} km`;
+            opt.dataset.custom = '1';
+            const after = [...sel.options].find(o => parseFloat(o.value) > suburbRadiusKm);
+            sel.insertBefore(opt, after || null);
+          }
+          sel.value = val;
+        }
       } else {
         const toggle = chip.querySelector('.suburb-map-toggle-input');
         if (toggle) toggle.checked = false;
@@ -1477,6 +1516,7 @@ function matchTreatment(raw) {
 
         chip.querySelector('.suburb-radius-chip-select').addEventListener('change', (e) => {
           suburbRadiusKm = parseFloat(e.target.value);
+          updateSuburbRadiusUI();
           renderWithReset();
         });
         chip.querySelector('.suburb-radius-chip-clear').addEventListener('click', () => {
