@@ -315,7 +315,9 @@ function matchTreatment(raw) {
     // Weekdays only (Mon-Fri, keys '1'-'5') - deliberately excludes Saturday/
     // Sunday so this doesn't just overlap with the weekend-hours checkboxes.
     evening_hours:    d => !!(d.hrs && ['1','2','3','4','5'].some(k => Array.isArray(d.hrs[k]) && d.hrs[k][1] > 1020)),
-    calendar_booking: d => !!(d.amenityFlags && d.amenityFlags.online_booking_note),
+    calendar_booking: d => !!(d.amenityFlags && d.amenityFlags.online_booking === true && d.amenityFlags.online_booking_note),
+    // Request-a-time form only (clinic emails back); excludes clinics with a real booking calendar
+    request_form:     d => !!(d.amenityFlags && d.amenityFlags.online_booking === true && !d.amenityFlags.online_booking_note),
   };
 
   function checkAmenity(key, d) {
@@ -859,7 +861,12 @@ function matchTreatment(raw) {
           if (!activeLanguages.some(l => langs.includes(l))) return false;
         }
         if (activeAmenities.length) {
-          if (!activeAmenities.every(key => checkAmenity(key, d))) return false;
+          // Calendar booking and request form are mutually exclusive, so if both
+          // are ticked treat them as either/or rather than returning nothing.
+          const BOOKING_KEYS = ['calendar_booking', 'request_form'];
+          const bookingSel = activeAmenities.filter(k => BOOKING_KEYS.includes(k));
+          if (bookingSel.length && !bookingSel.some(key => checkAmenity(key, d))) return false;
+          if (!activeAmenities.filter(k => !BOOKING_KEYS.includes(k)).every(key => checkAmenity(key, d))) return false;
         }
         if (minExperience > 0 && (d.maxExperience == null || d.maxExperience < minExperience)) return false;
         if (filterHasPhoto && !d.practitionerHasPhoto) return false;
@@ -1763,8 +1770,8 @@ function matchTreatment(raw) {
   const AMENITY_FILTERS = [
     { key: 'dental_anxiety_friendly', label: 'Dental anxiety friendly' },
     { key: 'wheelchair_accessible',   label: 'Wheelchair accessible' },
-    { key: 'online_booking',          label: 'Online booking' },
-    { key: 'calendar_booking',        label: 'Online calendar booking' },
+    { key: 'calendar_booking',        label: 'Online calendar booking (pick your own time)' },
+    { key: 'request_form',            label: 'Online appointment request form' },
     { key: 'saturday_hours',          label: 'Open Saturdays' },
     { key: 'sunday_hours',            label: 'Open Sundays' },
     { key: 'evening_hours',           label: 'Open weekdays after 5 pm' },
@@ -2517,7 +2524,7 @@ function matchTreatment(raw) {
         ['wheelchair_accessible', 'Wheelchair accessible'],
         ['dental_anxiety_friendly', 'Dental anxiety friendly'],
         ['kids_family_friendly', 'Kids & family friendly'],
-        ['online_booking', 'Online booking available'],
+        ['online_booking', 'Online appointment request form'],
         ['same_day_emergency', 'Same-day emergencies'],
       ];
       const items = [];
@@ -2528,6 +2535,7 @@ function matchTreatment(raw) {
         if (am[key] === true) {
           const noteText = am[key + '_note'];
           const link = key === 'online_booking' ? am.online_booking_link : null;
+          const rowLabel = key === 'online_booking' && noteText ? 'Online calendar booking' : label;
           let value;
           if (link) {
             value = `<a href="${esc(link)}" target="_blank" rel="noopener">${noteText ? esc(noteText) : 'Book now'} &#8599;</a>`;
@@ -2537,9 +2545,9 @@ function matchTreatment(raw) {
             value = '✓ Yes';
           }
           const cls = value === '✓ Yes' ? ' misc-item__value--yes' : '';
-          items.push(`<div class="misc-item"><span class="misc-item__label">${label}</span><span class="misc-item__value${cls}">${value}</span></div>`);
+          items.push(`<div class="misc-item"><span class="misc-item__label">${rowLabel}</span><span class="misc-item__value${cls}">${value}</span></div>`);
         } else if (am[key] === false) {
-          items.push(`<div class="misc-item"><span class="misc-item__label">${label}</span><span class="misc-item__value misc-item__value--no">✗ No</span></div>`);
+          items.push(`<div class="misc-item"><span class="misc-item__label">${key === 'online_booking' ? 'Online booking' : label}</span><span class="misc-item__value misc-item__value--no">✗ No</span></div>`);
         }
       });
       if (items.length > 0) {
