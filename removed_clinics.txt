@@ -11,6 +11,7 @@ ID    | Name                          | City      | Reason
 2890  | Peter Ashton Dental Surgery   | Dunedin   | Duplicate of Dental Care Dunedin (id 1783): identical address and dentists (see York Place Dental above). Legacy name of a previous practice owner. Phone number (03 477 4440) folded into id 1783's description; static page now redirects to /clinic/dental-care-dunedin.
 1559  | Central Endodontics           | Palmerston North | Removed at clinic's request (office@pnendo.co.nz, 2026-09-10) - does not want to be listed on the directory. Static page now redirects to /manawatu-whanganui.html.
 1640  | Olliver Orthodontics Marlborough | Blenheim | Removed at clinic's request (hello@olliverortho.co.nz, 2026-09-10) - specialist referral-only practice, deliberately low-key on marketing, does not want to be listed. Static page now redirects to /marlborough.html.
+2801  | Wellington Dental Hygienists | Wellington | Duplicate of Wellington Dentists Ltd (id 2364): same practice, phone and website. Its 2 reviews were moved to id 2364 on 2026-12-13; static page now redirects to /clinic/wellington-dentists-ltd.
 
 Removed Practitioners
 ======================
