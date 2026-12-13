@@ -1,310 +1,235 @@
+// "Suggest a correction" on clinic pages. No sign-in needed.
+// Opened by any [data-action="submit-info"] button (data-type picks the topic).
+// Saved to the feedback table with "suggest_correction=<topic>" on page_url;
+// the table's trigger emails us. Nothing on the site changes automatically.
 (function () {
   'use strict';
 
   if (!document.getElementById('profile-content')) return;
-  if (typeof window.supabase === 'undefined') return;
 
   const SUPABASE_URL = window.DC_SUPABASE_URL || 'https://ydcminsdkiccbngkbvpg.supabase.co';
   const ANON_KEY = window.DC_SUPABASE_ANON_KEY || 'sb_publishable_ikGnFs7m_Q8oIJLOddKuSg_6A8Mkoed';
-  const PENDING_KEY = 'dc_pending_submit';
-
-  const db = window.supabase.createClient(SUPABASE_URL, ANON_KEY);
+  const CONTACT_EMAIL = 'dentalcomparenz@gmail.com';
 
   const TYPES = [
-    { value: 'checkup',     label: 'Checkup price',       isPrice: true,  ph: '' },
-    { value: 'scale_clean', label: 'Scale & clean price', isPrice: true,  ph: '' },
-    { value: 'hygienist',   label: 'Hygienist price',     isPrice: true,  ph: '' },
-    { value: 'hours',       label: 'Opening hours',       isPrice: false, ph: 'e.g. Mon–Fri 8am–5pm, Sat 9am–1pm' },
-    { value: 'phone',       label: 'Phone number',        isPrice: false, ph: 'e.g. 04 123 4567' },
-    { value: 'other',       label: 'Other correction',    isPrice: false, ph: 'Describe what needs updating' },
+    { value: 'price',    label: 'Price',                      ph: 'e.g. A checkup is now $95. I was quoted this by phone in June.' },
+    { value: 'phone',    label: 'Phone number',               ph: 'e.g. 04 123 4567' },
+    { value: 'address',  label: 'Address',                    ph: 'e.g. 12 High Street, Lower Hutt' },
+    { value: 'hours',    label: 'Opening hours',              ph: 'e.g. Open Saturdays 9am to 1pm' },
+    { value: 'website',  label: 'Website link',               ph: 'e.g. The link is broken. Their website is now www.example.co.nz' },
+    { value: 'booking',  label: 'Online booking',             ph: 'e.g. The booking link opens a different branch' },
+    { value: 'services', label: 'Services or team',           ph: 'e.g. Dr Smith no longer works here' },
+    { value: 'closed',   label: 'Clinic has closed or moved', ph: 'e.g. Closed in March, or moved to 12 High Street' },
+    { value: 'other',    label: 'Something else',             ph: 'Tell us what needs fixing' },
   ];
 
   const CSS = `
-    #sub-overlay {
-      display:none; position:fixed; inset:0; background:rgba(0,0,0,.5);
-      z-index:900; align-items:center; justify-content:center; padding:1rem;
-    }
-    #sub-modal {
-      background:#fff; border-radius:16px; padding:2rem;
-      width:min(460px,100%); max-height:90vh; overflow-y:auto;
-      box-shadow:0 12px 48px rgba(0,0,0,.22); position:relative;
-    }
-    #sub-close {
-      position:absolute; top:1rem; right:1rem; background:none; border:none;
-      font-size:1.125rem; cursor:pointer; color:#94a3b8; padding:.25rem; line-height:1;
-    }
-    #sub-close:hover { color:#475569; }
-    .sub-h3 { margin:0 0 .375rem; font-size:1.125rem; font-weight:700; color:var(--clr-navy,#0f2a4a); }
-    .sub-lead { font-size:.875rem; color:#64748b; margin:0 0 1.25rem; line-height:1.55; }
-    .sub-lead a { color:var(--clr-teal,#0ea5e9); }
-    .sub-label { display:block; font-size:.8125rem; font-weight:600; color:#374151; margin-bottom:.35rem; }
-    .sub-optional { font-weight:400; color:#94a3b8; }
-    .sub-input,.sub-select,.sub-textarea {
-      width:100%; box-sizing:border-box; padding:.625rem .875rem;
-      border:1.5px solid #e2e8f0; border-radius:8px; font-size:.9375rem;
-      font-family:inherit; color:#1e293b; background:#fff; outline:none; transition:border-color .15s;
-    }
-    .sub-input:focus,.sub-select:focus,.sub-textarea:focus { border-color:var(--clr-teal,#0ea5e9); }
+    #sub-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:9500; align-items:center; justify-content:center; padding:1rem; }
+    #sub-modal { background:#fff; border-radius:16px; padding:2rem; width:min(460px,100%); max-height:90vh; overflow-y:auto; box-shadow:0 12px 48px rgba(0,0,0,.22); position:relative; box-sizing:border-box; }
+    #sub-close { position:absolute; top:.75rem; right:.75rem; background:none; border:none; font-size:1.125rem; cursor:pointer; color:#64748b; width:2.25rem; height:2.25rem; line-height:1; }
+    #sub-close:hover { color:#1e293b; }
+    .sub-h3 { margin:0 2rem .25rem 0; font-size:1.2rem; font-weight:700; color:var(--clr-navy,#0f2a4a); }
+    .sub-lead { font-size:.9rem; color:#475569; margin:0 0 1.25rem; }
+    .sub-label { display:block; font-size:.875rem; font-weight:600; color:#374151; margin-bottom:.35rem; }
+    .sub-optional { font-weight:400; color:#64748b; }
+    .sub-input,.sub-select,.sub-textarea { width:100%; box-sizing:border-box; padding:.625rem .75rem; border:1.5px solid #cbd5e1; border-radius:8px; font-size:1rem; font-family:inherit; color:#1e293b; background:#fff; }
+    .sub-input:focus-visible,.sub-select:focus-visible,.sub-textarea:focus-visible { outline:2px solid var(--clr-teal,#0d9488); outline-offset:1px; }
     .sub-textarea { resize:vertical; }
     .sub-field { margin-bottom:1rem; }
-    .sub-err { font-size:.8125rem; color:#dc2626; margin:.35rem 0 0; display:none; }
-    .sub-btn {
-      display:block; width:100%; margin-top:1rem; padding:.75rem; border:none;
-      border-radius:8px; font-size:.9375rem; font-weight:600; cursor:pointer;
-      font-family:inherit; transition:background .15s;
-    }
-    .sub-btn--primary { background:var(--clr-teal,#0ea5e9); color:#fff; }
-    .sub-btn--primary:hover { background:#0284c7; }
-    .sub-btn--primary:disabled { opacity:.6; cursor:default; }
-    .sub-center { text-align:center; padding:1.25rem 0 .5rem; }
-    .sub-center-icon { font-size:2.5rem; margin-bottom:.75rem; }
-    .sub-center h3 { color:var(--clr-navy,#0f2a4a); margin:0 0 .5rem; font-size:1.1rem; }
-    .sub-center p { color:#64748b; font-size:.9rem; margin:0; line-height:1.6; }
-    .sub-email-strong { font-weight:700; color:#1e293b; }
-    .sub-done-link {
-      display:inline-block; margin-top:1.25rem; background:var(--clr-navy,#0f2a4a);
-      color:#fff; text-decoration:none; border-radius:8px; padding:.625rem 1.25rem;
-      font-weight:600; font-size:.9375rem; transition:opacity .15s;
-    }
-    .sub-done-link:hover { opacity:.85; }
-    @media (max-width:480px) { #sub-modal { padding:1.5rem; } }
+    .sub-current { margin:-.35rem 0 1rem; padding:.5rem .75rem; border-radius:8px; background:#f1f5f9; font-size:.875rem; color:#334155; overflow-wrap:anywhere; }
+    .sub-hint { font-size:.8rem; color:#64748b; margin:.35rem 0 0; }
+    .sub-err { font-size:.875rem; color:#b91c1c; margin:0 0 .75rem; }
+    .sub-btn { display:block; width:100%; padding:.75rem; border:none; border-radius:8px; font-size:1rem; font-weight:600; cursor:pointer; font-family:inherit; background:var(--clr-navy,#0f2a4a); color:#fff; }
+    .sub-btn:hover { opacity:.92; }
+    .sub-btn:disabled { opacity:.6; cursor:default; }
+    .sub-owner { margin:1rem 0 0; font-size:.85rem; color:#475569; text-align:center; }
+    .sub-owner a { color:var(--clr-teal,#0d9488); font-weight:600; }
+    .sub-hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+    .sub-done { text-align:center; padding:1rem 0 .25rem; }
+    .sub-done p { color:#475569; font-size:.95rem; margin:.5rem 0 1.25rem; line-height:1.6; }
+    @media (max-width:480px) { #sub-modal { padding:1.5rem 1.25rem; } }
   `;
 
+  const $ = id => document.getElementById(id);
+  const clinicName = () => $('profile-name')?.textContent.trim() || 'this clinic';
+  const clinicId = () =>
+    new URLSearchParams(window.location.search).get('id') ||
+    (window.__CLINIC_ID__ ? String(window.__CLINIC_ID__) : '');
+
+  // What the page shows now, so people can see what they're correcting
+  function currentValue(type) {
+    const box = document.querySelector('.contact-box');
+    if (!box) return '';
+    if (type === 'phone') return box.querySelector('a[data-dc-ev="phone_click"]')?.textContent.trim() || '';
+    if (type === 'website') return box.querySelector('a[data-dc-ev="website_click"]')?.getAttribute('href') || '';
+    if (type === 'address' || type === 'closed') return box.querySelector('[data-field="address"]')?.textContent.trim() || '';
+    return '';
+  }
+
+  let lastFocus = null;
+  let sending = false;
+
   function buildModal() {
-    if (document.getElementById('sub-overlay')) return;
+    if ($('sub-overlay')) return;
     const style = document.createElement('style');
     style.textContent = CSS;
     document.head.appendChild(style);
 
-    const typeOpts = TYPES.map(t =>
-      `<option value="${t.value}" data-is-price="${t.isPrice}" data-ph="${t.ph}">${t.label}</option>`
-    ).join('');
-
     const el = document.createElement('div');
     el.id = 'sub-overlay';
     el.innerHTML = `
-      <div id="sub-modal" role="dialog" aria-modal="true">
-        <button id="sub-close" aria-label="Close">&#x2715;</button>
-
-        <div id="sub-step-email">
-          <h3 class="sub-h3">Verify your email</h3>
-          <p class="sub-lead">We'll send a one-click magic link — no password needed. Your name will appear on the <a href="leaderboard.html" target="_blank">contributor leaderboard</a> and follows you across all your devices.</p>
-          <div class="sub-field">
-            <label class="sub-label" for="sub-email-input">Email address</label>
-            <input id="sub-email-input" class="sub-input" type="email" placeholder="you@example.com" autocomplete="email">
-            <p class="sub-err" id="sub-email-err"></p>
-          </div>
-          <button class="sub-btn sub-btn--primary" id="sub-email-btn">Send magic link &rarr;</button>
-        </div>
-
-        <div id="sub-step-sent" style="display:none;">
-          <div class="sub-center">
-            <div class="sub-center-icon">📬</div>
-            <h3>Check your inbox</h3>
-            <p>We sent a link to <span class="sub-email-strong" id="sub-sent-addr"></span>.<br>Click it and you'll come straight back here to complete your submission.</p>
-          </div>
-        </div>
-
-        <div id="sub-step-name" style="display:none;">
-          <h3 class="sub-h3">Choose a display name</h3>
-          <p class="sub-lead">This is how you'll appear on the leaderboard — saved to your account so it works everywhere.</p>
-          <div class="sub-field">
-            <label class="sub-label" for="sub-name-input">Display name</label>
-            <input id="sub-name-input" class="sub-input" type="text" maxlength="30" placeholder="e.g. Wellington Wanderer" autocomplete="off">
-            <p class="sub-err" id="sub-name-err"></p>
-          </div>
-          <button class="sub-btn sub-btn--primary" id="sub-name-btn">Continue &rarr;</button>
-        </div>
-
-        <div id="sub-step-form" style="display:none;">
-          <h3 class="sub-h3">Submit information</h3>
+      <div id="sub-modal" role="dialog" aria-modal="true" aria-labelledby="sub-title">
+        <button type="button" id="sub-close" aria-label="Close">&#x2715;</button>
+        <form id="sub-form" novalidate>
+          <h3 class="sub-h3" id="sub-title">Suggest a correction</h3>
           <p class="sub-lead" id="sub-clinic-label"></p>
           <div class="sub-field">
-            <label class="sub-label" for="sub-type">What are you submitting?</label>
-            <select id="sub-type" class="sub-select">${typeOpts}</select>
+            <label class="sub-label" for="sub-type">What's wrong?</label>
+            <select id="sub-type" class="sub-select">
+              <option value="">Choose one</option>
+              ${TYPES.map(t => `<option value="${t.value}">${t.label}</option>`).join('')}
+            </select>
           </div>
-          <div class="sub-field" id="sub-price-row">
-            <label class="sub-label" for="sub-price">Price (NZD $)</label>
-            <input id="sub-price" class="sub-input" type="number" min="0" max="9999" placeholder="e.g. 95">
-          </div>
-          <div class="sub-field" id="sub-value-row" style="display:none;">
-            <label class="sub-label" for="sub-value">Value</label>
-            <input id="sub-value" class="sub-input" type="text">
+          <div class="sub-current" id="sub-current" hidden></div>
+          <div class="sub-field">
+            <label class="sub-label" for="sub-details">What should it say?</label>
+            <textarea id="sub-details" class="sub-textarea" rows="3" maxlength="1000"></textarea>
           </div>
           <div class="sub-field">
-            <label class="sub-label" for="sub-notes">Notes <span class="sub-optional">(optional)</span></label>
-            <textarea id="sub-notes" class="sub-textarea" rows="2" placeholder="e.g. Quoted over the phone in June 2025"></textarea>
+            <label class="sub-label" for="sub-email">Your email <span class="sub-optional">(optional)</span></label>
+            <input id="sub-email" class="sub-input" type="email" maxlength="200" autocomplete="email" aria-describedby="sub-email-hint">
+            <p class="sub-hint" id="sub-email-hint">Only used if we have a question about your correction.</p>
           </div>
-          <p class="sub-err" id="sub-form-err"></p>
-          <button class="sub-btn sub-btn--primary" id="sub-submit-btn">Submit</button>
-        </div>
-
-        <div id="sub-step-done" style="display:none;">
-          <div class="sub-center">
-            <div class="sub-center-icon">&#127881;</div>
-            <h3>Thanks, <span id="sub-done-name"></span>!</h3>
-            <p>Your submission is under review. Once approved it will help others find better prices.</p>
-            <a href="leaderboard.html" class="sub-done-link">See the leaderboard &rarr;</a>
-          </div>
+          <div class="sub-hp" aria-hidden="true"><label>Leave this empty <input id="sub-hp" type="text" tabindex="-1" autocomplete="off"></label></div>
+          <p class="sub-err" id="sub-err" role="alert" hidden></p>
+          <button type="submit" class="sub-btn" id="sub-submit">Send correction</button>
+          <p class="sub-owner">Is this your clinic? <a id="sub-claim" href="#">Claim it to update it yourself</a></p>
+        </form>
+        <div id="sub-done" class="sub-done" hidden tabindex="-1">
+          <h3 class="sub-h3" style="margin-right:0">Thanks for your help</h3>
+          <p>We'll check this before changing anything on the page.</p>
+          <button type="button" class="sub-btn" id="sub-done-close">Close</button>
         </div>
       </div>`;
     document.body.appendChild(el);
 
-    el.addEventListener('click', e => { if (e.target === el) closeModal(); });
-    document.getElementById('sub-close').addEventListener('click', closeModal);
-    document.getElementById('sub-type').addEventListener('change', syncFields);
-    document.getElementById('sub-email-btn').addEventListener('click', onEmailNext);
-    document.getElementById('sub-name-btn').addEventListener('click', onNameNext);
-    document.getElementById('sub-submit-btn').addEventListener('click', onSubmit);
+    el.addEventListener('mousedown', e => { if (e.target === el) closeModal(); });
+    $('sub-close').addEventListener('click', closeModal);
+    $('sub-done-close').addEventListener('click', closeModal);
+    $('sub-type').addEventListener('change', syncType);
+    $('sub-form').addEventListener('submit', onSubmit);
+    el.addEventListener('keydown', keepFocusInside);
   }
 
-  const STEPS = ['email', 'sent', 'name', 'form', 'done'];
-  function showStep(name) {
-    STEPS.forEach(s => {
-      document.getElementById(`sub-step-${s}`).style.display = s === name ? '' : 'none';
-    });
+  function syncType() {
+    const type = TYPES.find(t => t.value === $('sub-type').value);
+    $('sub-details').placeholder = type ? type.ph : '';
+    const now = type ? currentValue(type.value) : '';
+    $('sub-current').hidden = !now;
+    $('sub-current').textContent = now ? `Listed now: ${now}` : '';
+    showError('');
   }
 
-  function syncFields() {
-    const sel = document.getElementById('sub-type');
-    const opt = sel.options[sel.selectedIndex];
-    const isPrice = opt.dataset.isPrice === 'true';
-    document.getElementById('sub-price-row').style.display = isPrice ? '' : 'none';
-    document.getElementById('sub-value-row').style.display = isPrice ? 'none' : '';
-    document.getElementById('sub-value').placeholder = opt.dataset.ph || '';
+  function showError(text) {
+    $('sub-err').textContent = text;
+    $('sub-err').hidden = !text;
   }
 
-  async function openModal() {
+  function openModal(type) {
     buildModal();
-    document.getElementById('sub-overlay').style.display = 'flex';
-    document.getElementById('sub-clinic-label').textContent =
-      document.getElementById('profile-name')?.textContent || '';
-
-    const { data: { session } } = await db.auth.getSession();
-    if (!session) { showStep('email'); return; }
-
-    const name = session.user.user_metadata?.display_name;
-    if (!name) { showStep('name'); return; }
-
-    showStep('form');
-    syncFields();
+    lastFocus = document.activeElement;
+    $('sub-done').hidden = true;
+    $('sub-form').hidden = false;
+    $('sub-clinic-label').textContent = clinicName();
+    $('sub-claim').href = `/claim.html?id=${encodeURIComponent(clinicId())}&name=${encodeURIComponent(clinicName())}`;
+    if (type) $('sub-type').value = type;
+    // Opened from a general link: don't keep the topic from an earlier link
+    else if (!$('sub-details').value.trim()) $('sub-type').value = '';
+    syncType();
+    $('sub-overlay').style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    (type ? $('sub-details') : $('sub-type')).focus();
   }
 
   function closeModal() {
-    const el = document.getElementById('sub-overlay');
-    if (el) el.style.display = 'none';
+    const el = $('sub-overlay');
+    if (!el || el.style.display === 'none') return;
+    el.style.display = 'none';
+    document.body.style.overflow = '';
+    if (lastFocus && lastFocus.isConnected) lastFocus.focus();
   }
 
-  async function onEmailNext() {
-    const email = document.getElementById('sub-email-input').value.trim();
-    const err = document.getElementById('sub-email-err');
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      err.textContent = 'Please enter a valid email address.';
-      err.style.display = 'block';
-      return;
-    }
-    err.style.display = 'none';
-    const btn = document.getElementById('sub-email-btn');
-    btn.textContent = 'Sending…'; btn.disabled = true;
-
-    sessionStorage.setItem(PENDING_KEY, '1');
-    const redirectTo = window.location.origin + window.location.pathname + window.location.search;
-    const { error } = await db.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo, shouldCreateUser: true } });
-
-    if (error) {
-      err.textContent = 'Could not send link. Please try again.';
-      err.style.display = 'block';
-      btn.textContent = 'Send magic link →'; btn.disabled = false;
-      sessionStorage.removeItem(PENDING_KEY);
-      return;
-    }
-    document.getElementById('sub-sent-addr').textContent = email;
-    showStep('sent');
+  function keepFocusInside(e) {
+    if (e.key !== 'Tab') return;
+    const items = [...$('sub-modal').querySelectorAll('button,select,textarea,input:not([tabindex="-1"]),a[href]')]
+      .filter(x => x.offsetParent !== null);
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 
-  async function onNameNext() {
-    const name = document.getElementById('sub-name-input').value.trim();
-    const err = document.getElementById('sub-name-err');
-    if (!name) { err.textContent = 'Please enter a display name.'; err.style.display = 'block'; return; }
-    err.style.display = 'none';
-    const btn = document.getElementById('sub-name-btn');
-    btn.textContent = 'Saving…'; btn.disabled = true;
-
-    const { error } = await db.auth.updateUser({ data: { display_name: name } });
-    if (error) {
-      err.textContent = 'Could not save name. Please try again.';
-      err.style.display = 'block';
-      btn.textContent = 'Continue →'; btn.disabled = false;
-      return;
-    }
-    showStep('form'); syncFields();
+  function showDone() {
+    $('sub-form').reset();
+    $('sub-form').hidden = true;
+    $('sub-done').hidden = false;
+    $('sub-done').focus();
   }
 
-  async function onSubmit() {
-    const sel = document.getElementById('sub-type');
-    const opt = sel.options[sel.selectedIndex];
-    const isPrice = opt.dataset.isPrice === 'true';
-    const price = document.getElementById('sub-price').value;
-    const valueText = document.getElementById('sub-value').value.trim();
-    const err = document.getElementById('sub-form-err');
+  async function onSubmit(e) {
+    e.preventDefault();
+    if (sending) return;
+    const type = TYPES.find(t => t.value === $('sub-type').value);
+    const details = $('sub-details').value.trim();
+    const email = $('sub-email').value.trim();
 
-    if (isPrice && !price)    { err.textContent = 'Please enter a price.'; err.style.display = 'block'; return; }
-    if (!isPrice && !valueText) { err.textContent = 'Please enter a value.'; err.style.display = 'block'; return; }
-    err.style.display = 'none';
+    if (!type) { showError('Please choose what\'s wrong.'); $('sub-type').focus(); return; }
+    if (!details) { showError('Please tell us what it should say.'); $('sub-details').focus(); return; }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showError('Please check your email address, or leave it blank.'); $('sub-email').focus(); return;
+    }
+    if ($('sub-hp').value) { showDone(); return; } // filled in by a bot
+    showError('');
 
-    const { data: { session } } = await db.auth.getSession();
-    if (!session) { showStep('email'); return; }
+    const now = currentValue(type.value);
+    const comment = [
+      `CORRECTION: ${clinicName()} (clinic ${clinicId() || 'unknown'})`,
+      `What's wrong: ${type.label}`,
+      now ? `Listed now: ${now}` : '',
+      `Suggested: ${details}`,
+      email ? `Contact: ${email}` : '',
+    ].filter(Boolean).join('\n');
+    const query = new URLSearchParams(window.location.pathname.endsWith('/dentist.html') ? { id: clinicId() } : {});
+    query.set('suggest_correction', type.value);
 
-    const displayName = session.user.user_metadata?.display_name || 'Anonymous';
-    const clinicId = typeof window.__CLINIC_ID__ === 'number' ? window.__CLINIC_ID__ : null;
-    const clinicName = document.getElementById('profile-name')?.textContent || null;
-
-    const btn = document.getElementById('sub-submit-btn');
-    btn.textContent = 'Submitting…'; btn.disabled = true;
-
+    const btn = $('sub-submit');
+    sending = true; btn.disabled = true; btn.textContent = 'Sending...';
     try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/price_submissions`, {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/feedback`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           'apikey': ANON_KEY,
-          'Authorization': `Bearer ${session.access_token}`,
+          'Authorization': `Bearer ${ANON_KEY}`,
+          'Content-Type': 'application/json',
           'Prefer': 'return=minimal',
         },
         body: JSON.stringify({
-          clinic_id: clinicId,
-          clinic_name: clinicName,
-          user_id: session.user.id,
-          user_handle: displayName,
-          submission_type: sel.value,
-          price: isPrice ? parseInt(price, 10) : null,
-          value_text: isPrice ? null : valueText,
-          notes: document.getElementById('sub-notes').value.trim() || null,
+          page_url: `${window.location.pathname}?${query}`,
+          comment,
           user_agent: navigator.userAgent,
         }),
       });
       if (!res.ok) throw new Error(res.status);
-      document.getElementById('sub-done-name').textContent = displayName;
-      showStep('done');
-    } catch {
-      err.textContent = 'Something went wrong. Please try again.';
-      err.style.display = 'block';
-      btn.textContent = 'Submit'; btn.disabled = false;
+      showDone();
+    } catch (_) {
+      showError(`Sorry, that didn't send. Please try again, or email ${CONTACT_EMAIL}.`);
+    } finally {
+      sending = false; btn.disabled = false; btn.textContent = 'Send correction';
     }
   }
 
-  // Re-open modal after magic link redirect
-  db.auth.onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_IN' && session && sessionStorage.getItem(PENDING_KEY)) {
-      sessionStorage.removeItem(PENDING_KEY);
-      setTimeout(openModal, 600);
-    }
-  });
-
   document.addEventListener('click', e => {
-    if (e.target.closest('[data-action="submit-info"]')) openModal();
+    const btn = e.target.closest('[data-action="submit-info"]');
+    if (btn) openModal(btn.dataset.type || '');
   });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeModal();
-  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 })();

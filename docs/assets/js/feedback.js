@@ -106,8 +106,22 @@
 
     if (isClinicPage) store(sessionStorage, SS_VIEWED, '1');
 
+    // On clinic pages, point people reporting wrong details to the correction
+    // form (submit.js opens it), so we know which clinic and which detail.
+    if (isClinicPage && document.querySelector('script[src*="submit.js"]')) {
+      s1.insertAdjacentHTML('afterbegin', `
+        <p class="fb-correction">Are this clinic's details wrong?
+          <button type="button" data-action="submit-info">Suggest a correction</button></p>`);
+      s1.querySelector('.fb-correction button').addEventListener('click', () => {
+        close();
+        tab.focus();   // where focus returns when the form closes
+      });
+    }
+
     function autoOpen(trigger) {
       if (!panel.hidden || store(sessionStorage, SS_SHOWN)) return;
+      // Don't pop up over someone filling in a correction
+      if (document.getElementById('sub-overlay')?.style.display === 'flex') return;
       const answered = +store(localStorage, LS_DONE) || 0;
       if (Date.now() - answered < 30 * DAY) return;
       store(sessionStorage, SS_SHOWN, '1');

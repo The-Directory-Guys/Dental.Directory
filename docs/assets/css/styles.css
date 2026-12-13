@@ -1941,6 +1941,12 @@ h4 {
     margin-left: 4px;
 }
 
+/* Clinic page price table: one per line under the price, so they don't squash the Service column */
+.pricing-table .price-cmp {
+    display: table;
+    margin: 4px 0 0;
+}
+
 .price-cmp--below {
     background: #dcfce7;
     color: #15803d;
@@ -2065,6 +2071,7 @@ h4 {
     .pricing-table tbody td:last-child {
         padding-bottom: var(--sp-3);
         font-size: var(--fs-base);
+        white-space: normal;   /* long prices wrap instead of running off the side */
     }
     .pricing-table tbody tr {
         display: block;
@@ -2875,6 +2882,77 @@ details[open] .faq__question::after {
 .submit-nudge__btn:hover {
     background: var(--clr-teal);
     color: #fff;
+}
+
+/* "Something wrong? Suggest a correction" in the contact box */
+.correction-link {
+    display: block;
+    width: 100%;
+    margin-top: var(--sp-4);
+    padding: var(--sp-3) 0 0;
+    background: none;
+    border: none;
+    border-top: 1px solid var(--clr-gray-100);
+    font-family: var(--ff-body);
+    font-size: var(--fs-sm);
+    color: var(--clr-gray-500);
+    text-align: center;
+    cursor: pointer;
+}
+
+.correction-link span {
+    color: #0369a1;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+/* The same link under the clinic's name, on the dark header */
+.hero-correction {
+    flex-basis: 100%;
+    padding: var(--sp-1) 0;
+    background: none;
+    border: none;
+    font-family: var(--ff-body);
+    font-size: var(--fs-sm);
+    color: var(--clr-gray-300);
+    text-align: left;
+    cursor: pointer;
+}
+
+.hero-correction span {
+    color: var(--clr-white);
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+/* And at the top of the Feedback panel, on clinic pages */
+.fb-correction {
+    margin-bottom: var(--sp-4);
+    padding-bottom: var(--sp-4);
+    border-bottom: 1px solid var(--clr-gray-200);
+    font-size: var(--fs-sm);
+    color: var(--clr-gray-600);
+    line-height: 1.5;
+}
+
+.fb-correction button {
+    display: block;
+    width: 100%;
+    margin-top: var(--sp-2);
+    padding: var(--sp-3) var(--sp-2);
+    background: transparent;
+    border: 2px solid #0369a1;
+    border-radius: var(--radius-md);
+    font: inherit;
+    font-weight: 600;
+    color: #0369a1;
+    cursor: pointer;
+    transition: all var(--transition);
+}
+
+.fb-correction button:hover {
+    background: #0369a1;
+    color: var(--clr-white);
 }
 
 /* ===================================================

@@ -212,7 +212,7 @@ function matchTreatment(raw) {
   function loadCityAverages() {
     if (_cityAverages) return Promise.resolve(_cityAverages);
     if (!_cityAveragesPromise) {
-      _cityAveragesPromise = fetch('assets/data/price-averages.json')
+      _cityAveragesPromise = fetch('/assets/data/price-averages.json')
         .then(r => r.json())
         .then(data => { _cityAverages = data; return data; })
         .catch(() => { _cityAverages = {}; return {}; });
@@ -226,7 +226,7 @@ function matchTreatment(raw) {
   function loadExperienceMap() {
     if (_experienceMap) return Promise.resolve(_experienceMap);
     if (!_experienceMapPromise) {
-      _experienceMapPromise = fetch('assets/data/clinic-experience.json')
+      _experienceMapPromise = fetch('/assets/data/clinic-experience.json')
         .then(r => r.json())
         .then(data => { _experienceMap = data; return data; })
         .catch(() => { _experienceMap = {}; return {}; });
@@ -240,7 +240,7 @@ function matchTreatment(raw) {
   function loadHygienistAverages() {
     if (_hygienistAverages) return Promise.resolve(_hygienistAverages);
     if (!_hygienistAveragesPromise) {
-      _hygienistAveragesPromise = fetch('assets/data/hygienist-averages.json')
+      _hygienistAveragesPromise = fetch('/assets/data/hygienist-averages.json')
         .then(r => r.json())
         .then(data => { _hygienistAverages = data; return data; })
         .catch(() => { _hygienistAverages = {}; return {}; });
@@ -250,6 +250,8 @@ function matchTreatment(raw) {
 
   function _cmpEntry(price, entry, label) {
     if (!entry || entry.clinics < 2) return null;
+    // Not a normal visit price ("$20 off", braces, packages). Same limits as update_price_averages.py
+    if (price < 35 || price > 400) return null;
     const diff = price - entry.avg;
     const pct = Math.round(Math.abs(diff) / entry.avg * 100);
     if (pct < 5) return null;
@@ -263,7 +265,7 @@ function matchTreatment(raw) {
     const regionEntry = region ? (_cityAverages.regions || {})[region] : null;
     return {
       city: _cmpEntry(price, cityEntry, city),
-      region: _cmpEntry(price, regionEntry, region),
+      region: _cmpEntry(price, regionEntry, city === region ? `${region} region` : region),
     };
   }
 
@@ -273,7 +275,7 @@ function matchTreatment(raw) {
     const regionEntry = region ? (_hygienistAverages.regions || {})[region] : null;
     return {
       city: _cmpEntry(price, cityEntry, city),
-      region: _cmpEntry(price, regionEntry, region),
+      region: _cmpEntry(price, regionEntry, city === region ? `${region} region` : region),
     };
   }
 
@@ -2156,8 +2158,7 @@ function matchTreatment(raw) {
     if (regionParam) setBackButton(regionParam);
 
     // Load price averages in parallel with clinic fetch
-    loadCityAverages();
-    loadHygienistAverages();
+    const averagesReady = Promise.all([loadCityAverages(), loadHygienistAverages()]);
 
     // Try Supabase first (by id)
     if (id && typeof fetchClinicById === 'function') {
@@ -2224,6 +2225,7 @@ function matchTreatment(raw) {
         <span class="profile-hero__meta-item">${ratingHtml}</span>
         <span class="profile-hero__meta-item">${dentist.address}</span>
         ${foundedHtml}
+        <button type="button" data-action="submit-info" class="hero-correction">Something wrong? <span>Suggest a correction</span></button>
       `;
     }
 
@@ -2291,6 +2293,10 @@ function matchTreatment(raw) {
     const pricingRows = (dentist.pricing || []).filter(p => p.price && p.price !== '—' && !isPaymentMethod(p));
     const paymentRows = (dentist.pricing || []).filter(p => isPaymentMethod(p));
     if (pricingRows.length > 0) {
+      await averagesReady;
+      // Only the row the comparison was worked out from gets the label
+      const checkupRow = getCheckupRow(dentist);
+      const hygRow = getHygienistRow(dentist);
       const checkupPrice = getCheckupPrice(dentist);
       const cmps = getPriceComparisons(checkupPrice, dentist.city, dentist.region);
       const hygPrice = getHygienistPrice(dentist);
@@ -2298,17 +2304,14 @@ function matchTreatment(raw) {
       const rows = pricingRows.map(p => {
         const notesHtml = p.notes ? `<div class="pricing-note">${p.notes}</div>` : '';
         const s = p.service.toLowerCase();
-        const isCheckup = s.includes('checkup') || s.includes('check-up') || s.includes('exam') ||
-          s.includes('consult') || s.includes('assessment') || s.includes('new patient') ||
-          s.includes('initial') || s.includes('comprehensive') || s.includes('oral health');
         const isHygienist = s.includes('hygienist') || s.includes('hygiene') ||
           (s.includes('scale') && (s.includes('polish') || s.includes('clean')));
         let cmpHtml = '';
-        if (isCheckup) {
+        if (p === checkupRow) {
           if (cmps.city) cmpHtml += ` <span class="price-cmp price-cmp--${cmps.city.dir}">${cmps.city.text}</span>`;
           if (cmps.region) cmpHtml += ` <span class="price-cmp price-cmp--${cmps.region.dir}">${cmps.region.text}</span>`;
         }
-        if (isHygienist) {
+        if (p === hygRow) {
           if (hygCmps.city) cmpHtml += ` <span class="price-cmp price-cmp--${hygCmps.city.dir}">${hygCmps.city.text}</span>`;
           if (hygCmps.region) cmpHtml += ` <span class="price-cmp price-cmp--${hygCmps.region.dir}">${hygCmps.region.text}</span>`;
         }
@@ -2326,8 +2329,8 @@ function matchTreatment(raw) {
             </table>
           </div>
           <div class="submit-nudge">
-            <span class="submit-nudge__text">Know a different price?</span>
-            <button data-action="submit-info" class="submit-nudge__btn">Help the community &rarr;</button>
+            <span class="submit-nudge__text">Price wrong or missing?</span>
+            <button type="button" data-action="submit-info" data-type="price" class="submit-nudge__btn">Suggest a correction</button>
           </div>
         </div>
       `;
@@ -2344,8 +2347,8 @@ function matchTreatment(raw) {
             ${dentist.website ? `<a href="${dentist.website}" target="_blank" data-dc-ev="website_click" class="btn btn--outline btn--sm pricing-empty__btn">🌐 Check Website</a>` : ''}
           </div>
           <div class="submit-nudge">
-            <span class="submit-nudge__text">Do you know the price?</span>
-            <button data-action="submit-info" class="submit-nudge__btn">Help the community &rarr;</button>
+            <span class="submit-nudge__text">Know what they charge?</span>
+            <button type="button" data-action="submit-info" data-type="price" class="submit-nudge__btn">Tell us the price</button>
           </div>
         </div>
       `;
@@ -2604,6 +2607,10 @@ function matchTreatment(raw) {
         <div class="profile-section profile-section--hours">
           <h2 class="profile-section__title">Opening Hours</h2>
           <div class="hours-table-wrap"><table class="hours-table">${hoursHTML}</table></div>
+          <div class="submit-nudge">
+            <span class="submit-nudge__text">Hours wrong?</span>
+            <button type="button" data-action="submit-info" data-type="hours" class="submit-nudge__btn">Suggest a correction</button>
+          </div>
         </div>` : ''}
 
         ${teamHTML}
@@ -2669,7 +2676,7 @@ function matchTreatment(raw) {
           </div>` : ''}
           <div class="contact-item">
             <div class="contact-item__content">
-              <div style="font-weight:600;color:var(--clr-navy)">${dentist.address}</div>
+              <div data-field="address" style="font-weight:600;color:var(--clr-navy)">${dentist.address}</div>
               <div style="font-size:.75rem;color:var(--clr-gray-400)">Address</div>
             </div>
           </div>
@@ -2680,6 +2687,7 @@ function matchTreatment(raw) {
           ${mapEmbed}
           ${mapLink}
           ${writeReviewBtn}
+          <button type="button" data-action="submit-info" class="correction-link">Something wrong? <span>Suggest a correction</span></button>
         </div>
 
         <div class="claim-nudge">

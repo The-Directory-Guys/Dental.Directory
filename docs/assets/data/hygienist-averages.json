@@ -1,205 +1,197 @@
 {
   "cities": {
-    "North Shore": {
-      "avg": 154.8,
-      "clinics": 14
+    "Auckland": {
+      "avg": 149.0,
+      "clinics": 1
     },
-    "Rotorua": {
-      "avg": 169.0,
-      "clinics": 2
+    "Auckland City": {
+      "avg": 194.2,
+      "clinics": 19
     },
     "Cambridge": {
-      "avg": 145.0,
+      "avg": 183.3,
       "clinics": 3
     },
-    "Queenstown": {
-      "avg": 192.5,
-      "clinics": 2
-    },
-    "Te Puke": {
-      "avg": 149.0,
-      "clinics": 3
-    },
-    "Tauranga": {
-      "avg": 189.5,
-      "clinics": 6
-    },
-    "Hamilton": {
-      "avg": 145.8,
-      "clinics": 5
-    },
-    "Manukau": {
-      "avg": 161.4,
-      "clinics": 9
+    "Christchurch": {
+      "avg": 184.2,
+      "clinics": 34
     },
     "Dunedin": {
       "avg": 137.0,
       "clinics": 2
     },
-    "Christchurch": {
-      "avg": 177.8,
-      "clinics": 38
-    },
-    "Te Awamutu": {
-      "avg": 160.0,
-      "clinics": 1
-    },
-    "Whanganui": {
-      "avg": 145.0,
-      "clinics": 1
-    },
-    "Porirua": {
-      "avg": 179.2,
-      "clinics": 6
-    },
-    "Whangārei": {
-      "avg": 139.4,
-      "clinics": 5
-    },
-    "Thames": {
-      "avg": 158.0,
-      "clinics": 1
-    },
-    "Rodney": {
-      "avg": 141.8,
-      "clinics": 4
-    },
-    "Waitakere": {
-      "avg": 144.7,
-      "clinics": 6
-    },
-    "Auckland City": {
-      "avg": 179.0,
-      "clinics": 22
-    },
-    "Prebbleton": {
-      "avg": 185.0,
-      "clinics": 1
-    },
-    "Rangiora": {
-      "avg": 160.0,
-      "clinics": 1
-    },
-    "Upper Hutt": {
-      "avg": 171.7,
-      "clinics": 3
-    },
-    "Paraparaumu": {
-      "avg": 146.0,
-      "clinics": 3
-    },
-    "Wellington": {
-      "avg": 197.7,
-      "clinics": 27
-    },
-    "Lower Hutt": {
-      "avg": 189.7,
-      "clinics": 10
-    },
-    "Masterton": {
-      "avg": 170.0,
-      "clinics": 1
-    },
     "Greytown": {
       "avg": 145.0,
       "clinics": 1
     },
-    "Wānaka": {
-      "avg": 182.5,
-      "clinics": 2
-    },
-    "New Plymouth": {
-      "avg": 150.0,
-      "clinics": 1
+    "Hamilton": {
+      "avg": 153.3,
+      "clinics": 6
     },
     "Hokitika": {
       "avg": 195.0,
+      "clinics": 1
+    },
+    "Kerikeri": {
+      "avg": 200.0,
+      "clinics": 1
+    },
+    "Lower Hutt": {
+      "avg": 186.0,
+      "clinics": 12
+    },
+    "Mangawhai": {
+      "avg": 160.0,
+      "clinics": 1
+    },
+    "Manukau": {
+      "avg": 162.6,
+      "clinics": 9
+    },
+    "Masterton": {
+      "avg": 170.0,
       "clinics": 1
     },
     "Napier": {
       "avg": 174.7,
       "clinics": 3
     },
-    "Kerikeri": {
-      "avg": 75.0,
-      "clinics": 1
-    },
-    "Mangawhai": {
-      "avg": 160.0,
-      "clinics": 1
-    },
     "Nelson": {
       "avg": 99.0,
       "clinics": 1
     },
-    "Ashburton": {
+    "New Plymouth": {
+      "avg": 150.0,
+      "clinics": 1
+    },
+    "North Shore": {
+      "avg": 161.4,
+      "clinics": 15
+    },
+    "Paraparaumu": {
+      "avg": 153.2,
+      "clinics": 4
+    },
+    "Porirua": {
+      "avg": 178.3,
+      "clinics": 6
+    },
+    "Prebbleton": {
+      "avg": 185.0,
+      "clinics": 1
+    },
+    "Queenstown": {
+      "avg": 205.0,
+      "clinics": 2
+    },
+    "Rangiora": {
       "avg": 160.0,
       "clinics": 1
     },
-    "Rolleston": {
-      "avg": 160.0,
-      "clinics": 1
+    "Rodney": {
+      "avg": 146.8,
+      "clinics": 4
+    },
+    "Rotorua": {
+      "avg": 169.0,
+      "clinics": 2
     },
     "Taupō": {
       "avg": 170.0,
       "clinics": 1
     },
-    "Auckland": {
-      "avg": 149.0,
+    "Tauranga": {
+      "avg": 169.4,
+      "clinics": 5
+    },
+    "Te Awamutu": {
+      "avg": 160.0,
       "clinics": 1
+    },
+    "Te Puke": {
+      "avg": 149.0,
+      "clinics": 3
+    },
+    "Thames": {
+      "avg": 158.0,
+      "clinics": 1
+    },
+    "Upper Hutt": {
+      "avg": 171.7,
+      "clinics": 3
+    },
+    "Waitakere": {
+      "avg": 165.8,
+      "clinics": 5
+    },
+    "Wellington": {
+      "avg": 200.3,
+      "clinics": 26
+    },
+    "Whanganui": {
+      "avg": 145.0,
+      "clinics": 1
+    },
+    "Whangārei": {
+      "avg": 157.4,
+      "clinics": 5
+    },
+    "Wānaka": {
+      "avg": 182.5,
+      "clinics": 2
     }
   },
   "regions": {
     "Auckland": {
-      "avg": 163.3,
-      "clinics": 56
+      "avg": 172.4,
+      "clinics": 53
     },
     "Bay of Plenty": {
-      "avg": 174.7,
-      "clinics": 11
-    },
-    "Waikato": {
-      "avg": 150.2,
-      "clinics": 11
-    },
-    "Otago": {
-      "avg": 170.7,
-      "clinics": 6
+      "avg": 163.2,
+      "clinics": 10
     },
     "Canterbury": {
-      "avg": 176.7,
-      "clinics": 42
-    },
-    "Manawatū-Whanganui": {
-      "avg": 145.0,
-      "clinics": 1
-    },
-    "Wellington": {
-      "avg": 189.0,
-      "clinics": 49
-    },
-    "Northland": {
-      "avg": 133.1,
-      "clinics": 7
-    },
-    "Wairarapa": {
-      "avg": 157.5,
-      "clinics": 2
-    },
-    "Taranaki": {
-      "avg": 150.0,
-      "clinics": 1
-    },
-    "West Coast": {
-      "avg": 195.0,
-      "clinics": 1
+      "avg": 183.5,
+      "clinics": 36
     },
     "Hawke's Bay": {
       "avg": 174.7,
       "clinics": 3
     },
+    "Manawatū-Whanganui": {
+      "avg": 145.0,
+      "clinics": 1
+    },
     "Nelson & Tasman": {
       "avg": 99.0,
+      "clinics": 1
+    },
+    "Northland": {
+      "avg": 163.9,
+      "clinics": 7
+    },
+    "Otago": {
+      "avg": 174.8,
+      "clinics": 6
+    },
+    "Taranaki": {
+      "avg": 150.0,
+      "clinics": 1
+    },
+    "Waikato": {
+      "avg": 163.2,
+      "clinics": 12
+    },
+    "Wairarapa": {
+      "avg": 157.5,
+      "clinics": 2
+    },
+    "Wellington": {
+      "avg": 189.0,
+      "clinics": 51
+    },
+    "West Coast": {
+      "avg": 195.0,
       "clinics": 1
     }
   }
