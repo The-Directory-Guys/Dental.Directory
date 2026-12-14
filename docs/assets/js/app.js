@@ -234,6 +234,20 @@ function matchTreatment(raw) {
     return _experienceMapPromise;
   }
 
+  // Clinics not accepting new patients: { clinicId: 'YYYY-MM-DD' last checked }.
+  // The notice hides itself three months after that date, so an old answer
+  // never turns patients away. To keep it showing, recheck and update the date.
+  async function getClosedBooksDate(clinicId) {
+    try {
+      const list = await fetch('/assets/data/not-accepting.json').then(r => r.json());
+      if (!list[clinicId]) return null;
+      const checked = new Date(`${list[clinicId]}T00:00:00`);
+      const expires = new Date(checked);
+      expires.setMonth(expires.getMonth() + 3);
+      return new Date() < expires ? checked : null;
+    } catch (e) { return null; }
+  }
+
   // Hygienist price averages loaded lazily from hygienist-averages.json
   let _hygienistAverages = null;
   let _hygienistAveragesPromise = null;
@@ -2468,12 +2482,12 @@ function matchTreatment(raw) {
       : '';
 
     // Availability
+    const closedBooksDate = await getClosedBooksDate(dentist.id);
     const availabilityHTML = (() => {
       const parts = [];
-      if (dentist.acceptingNewPatients === true) {
-        parts.push(`<div class="avail-badge avail-badge--yes">✓ Accepting new patients</div>`);
-      } else if (dentist.acceptingNewPatients === false) {
-        parts.push(`<div class="avail-badge avail-badge--no">✗ Not currently accepting new patients</div>`);
+      if (closedBooksDate) {
+        const when = closedBooksDate.toLocaleDateString('en-NZ', { month: 'long', year: 'numeric' });
+        parts.push(`<div class="avail-badge avail-badge--no"><div>Not accepting new patients<div class="avail-badge__note">When we checked in ${when}. Phone to confirm.</div></div></div>`);
       }
       if (dentist.bookingUrl) {
         parts.push(`<a href="${dentist.bookingUrl}" target="_blank" rel="noopener" class="btn btn--primary btn--block">📅 Book Online</a>`);
