@@ -526,6 +526,87 @@ function matchTreatment(raw) {
     });
   };
 
+  // Clinic page "Services & prices": service names in the database vary a lot
+  // ("Root Canals", "Endodontics"), so each group gets one plain name. `price`
+  // spots price table rows for the same thing, so nothing is listed twice.
+  // Order here is the order the tags appear in.
+  const SERVICE_GROUPS = [
+    { label: 'Exam / checkup', service: /general dent|dental exam/i,
+      price: /\bexam|check[- ]?up|^consultation\b|initial (consult|assessment)|general consult|first (visit|consult)|new patient (consult|appointment|assessment|comprehensive|package)|patient consultation|oral health check/i,
+      desc: 'A check of your teeth and gums, often with X-rays. Clinics that do checkups usually do fillings and extractions too.' },
+    { label: 'Hygienist: Scale & clean', service: /hygien|^scale/i, price: /hygien|\bscal(e|ing)\b|\bclean(ing)?\b/i,
+      desc: 'A professional scale and clean to remove plaque, tartar and stains.' },
+    { label: 'Emergency care', service: /emergency/i, price: /emergency|urgent/i },
+    { label: 'Fillings', service: /filling/i, price: /filling/i },
+    { label: 'Extractions', service: /extraction/i, price: /extraction(?!.*wisdom)|tooth removal/i, not: /wisdom/i },
+    { label: 'Wisdom teeth removal', service: /wisdom/i, price: /wisdom/i },
+    { label: 'Root canals', service: /root canal|endodont/i, price: /root canal|endodont/i,
+      desc: 'Treatment to save an infected or badly damaged tooth.' },
+    { label: 'Crowns', service: /crown(?! lengthening)/i, not: /implant/i, price: /crown(?! (lengthening|warranty|removal|cementation))/i },
+    { label: 'Bridges', service: /bridge/i, not: /implant/i, price: /bridge/i },
+    { label: 'Veneers', service: /veneer/i, price: /veneer/i },
+    { label: 'Dental implants', service: /implant/i, not: /peri-?implant/i, price: /implant|all[- ]on[- ]4/i, notPrice: /hygien/i,
+      desc: 'A permanent replacement for a missing tooth, fixed into the jaw.' },
+    { label: 'Dentures', service: /^((partial|full|partial & full|conventional) )?dentures$/i, price: /denture/i, notPrice: /repair|reline|implant|addition|immediate|check|upgrade/i },
+    { label: 'Denture repairs', service: /denture repair/i, price: /denture repair/i },
+    { label: 'Denture relines', service: /denture reline/i, price: /reline/i },
+    { label: 'Teeth whitening', service: /whitening/i, price: /whitening|bleaching/i },
+    { label: 'Cosmetic dentistry', service: /^cosmetic/i, price: /smile makeover/i,
+      desc: 'Work to improve how your smile looks, such as veneers and bonding.' },
+    { label: 'Orthodontics', service: /^orthodonti(cs|c dentistry)$|^braces$/i, price: /^orthodontics\b|orthodontic (treatment|cases)|braces/i,
+      desc: 'Braces or clear aligners to straighten teeth.' },
+    { label: 'Invisalign', service: /invisalign/i, price: /invisalign/i },
+    { label: 'Clear aligners', service: /clear aligner/i, price: /aligner/i },
+    { label: 'Gum treatment', service: /periodont/i, price: /periodont|\bgum (treatment|therapy)/i,
+      desc: 'Treatment for gum disease, including deep cleaning.' },
+    { label: 'Prosthodontics', service: /^prosthodontics$/i, price: /prosthodont/i,
+      desc: 'Specialist work to replace or rebuild missing and damaged teeth.' },
+    { label: 'Oral surgery', service: /oral surgery|maxillofacial/i, price: /oral surgery/i,
+      desc: 'Surgery in the mouth, such as difficult extractions and wisdom teeth removal.' },
+    { label: 'Sedation', service: /sedation/i, price: /sedation/i,
+      desc: 'Medicine to help you relax during treatment.' },
+    { label: 'Mouthguards', service: /mouth ?guard/i, price: /mouth ?guard/i },
+    { label: 'Free teen dental', service: /teen dental/i, price: /teen dental/i,
+      desc: 'Free dental treatment for eligible youth (Year 9 to age 18), funded by Health NZ.' },
+    { label: "Children's dentistry", service: /pa?ediatric|^children/i, price: /^children's dent/i },
+  ];
+  const _inGroup = (g, s) => g.service.test(s) && !(g.not && g.not.test(s));
+  const _pricedGroup = (g, p) => {
+    let s = p.service || '';
+    // "New patient offer" rows say what they cover in the price or notes
+    if (/^new patient offer/i.test(s)) s += ` ${p.price || ''} ${p.notes || ''}`;
+    // Children's prices, fees and treatment-specific consults don't give the
+    // price of the adult treatment they mention
+    if (/child|\bkids?\b/i.test(s) && g.label !== "Children's dentistry") return false;
+    if (/cancel|discount|warranty/i.test(s)) return false;
+    if (/consult/i.test(s) && !/exam|check[- ]?up/i.test(s) && g.label !== 'Exam / checkup') return false;
+    // Hygienist, emergency and anti-wrinkle visits aren't a routine checkup
+    if (g.label === 'Exam / checkup' && (/emergency|wrinkle|muscle relax|botox/i.test(s) && !/x-ray/i.test(s) ||
+        /hygienist/i.test(s) && !/exam|check[- ]?up/i.test(s))) return false;
+    // An implant crown, bridge or denture is an implant price
+    if (g.not && /implant/i.test(g.not.source) && g.label !== 'Dental implants' && /implant/i.test(s)) return false;
+    return g.price.test(s) && !(g.notPrice && g.notPrice.test(s));
+  };
+
+  // Services a clinic offers that aren't already in its price table
+  function getUnpricedServices(services, pricingRows) {
+    const tags = new Map();
+    (services || []).forEach(raw => {
+      const s = raw.replace(/[\[\]"]/g, '').trim();
+      if (!s) return;
+      const groups = SERVICE_GROUPS.filter(g => _inGroup(g, s));
+      if (!groups.length) {
+        if (!pricingRows.some(p => (p.service || '').toLowerCase().includes(s.toLowerCase()))) tags.set(s, { label: s.replace(/ ([A-Z])(?=[a-z])/g, m => m.toLowerCase()), order: 99 });
+        return;
+      }
+      groups.forEach(g => {
+        if (pricingRows.some(p => _pricedGroup(g, p))) return;
+        tags.set(g.label, { label: g.label, desc: g.desc, order: SERVICE_GROUPS.indexOf(g) });
+      });
+    });
+    return [...tags.values()].sort((a, b) => a.order - b.order);
+  }
+
   async function initListings() {
     let allDentists = [];
     const savedMode = dentistGrid.dataset.mode === 'saved';
@@ -639,13 +720,16 @@ function matchTreatment(raw) {
     let _favs = getFavourites();
     let _cmpIds = compareIds();
 
+    // "General Dentistry" is shown as "Exam / checkup"; the stored name stays the same for filters
+    const serviceLabel = s => s === 'General Dentistry' ? 'Exam / checkup' : s === 'Hygienist' ? 'Hygienist: Scale & clean' : s;
+
     function cardHTML(d) {
       const initials = d.name.split(' ').filter(w => w.length > 0).map(w => w[0]).join('').slice(0, 2).toUpperCase();
       const orderedServices = d.services.includes('Free Teen Dental')
         ? ['Free Teen Dental', ...d.services.filter(s => s !== 'Free Teen Dental')]
         : d.services;
-      const servicePills = orderedServices.slice(0, 4).map(s =>
-        `<span class="pill pill--sm" data-service="${s}" role="button" tabindex="0" style="cursor:pointer;">${s === 'Hygienist' ? 'Hygienist: Scale & clean' : s}</span>`
+      const servicePills = orderedServices.filter(s => !(s === 'Dental Exam & X-Rays' && orderedServices.includes('General Dentistry'))).slice(0, 4).map(s =>
+        `<span class="pill pill--sm" data-service="${s}" role="button" tabindex="0" style="cursor:pointer;">${serviceLabel(s)}</span>`
       ).join('');
 
       let pricingPreview = '';
@@ -1148,7 +1232,7 @@ function matchTreatment(raw) {
         if (tt.style.display === 'block' && tt._src === servicePillEl) {
           tt.style.display = 'none'; tt._src = null; return;
         }
-        tt.innerHTML = `<strong style="display:block;margin-bottom:.2rem;">${svc === 'Hygienist' ? 'Hygienist: Scale & clean' : svc}</strong>${desc}`;
+        tt.innerHTML = `<strong style="display:block;margin-bottom:.2rem;">${serviceLabel(svc)}</strong>${desc}`;
         tt.style.display = 'block';
         tt._src = servicePillEl;
         const r = servicePillEl.getBoundingClientRect();
@@ -2234,45 +2318,6 @@ function matchTreatment(raw) {
 
     document.title = `${dentist.name} | Dental Compare`;
 
-    const serviceIcons = {
-      'General Dentistry': '🦷', 'Cosmetic': '✨', 'Teeth Whitening': '💎',
-      'Dental Implants': '🔩', 'Implants': '🔩', 'Orthodontics': '😁', 'Emergency': '🚨',
-      'Dentures': '🦷', 'Oral Surgery': '🩺', 'Endodontics': '🔬',
-      'Periodontal Care': '🦠', 'Oral and Maxillofacial Surgery': '🩺',
-      'Hygienist': '🪥', 'Scale & clean': '🪥', 'Free Teen Dental': '🧒',
-    };
-
-    const serviceDescs = {
-      'General Dentistry':              'Checkups, fillings, extractions, and all routine dental care for the whole family.',
-      'Cosmetic':                       'Smile makeovers including veneers, bonding, and aesthetic restorations.',
-      'Teeth Whitening':                'In-chair and take-home whitening treatments to brighten your smile.',
-      'Dental Implants':                'Permanent tooth replacements that look, feel, and function like natural teeth.',
-      'Implants':                       'Permanent tooth replacements that look, feel, and function like natural teeth.',
-      'Orthodontics':                   'Braces and clear aligners to straighten teeth and correct bite issues.',
-      'Emergency':                      'Same-day appointments for toothache, broken teeth, lost fillings, and dental trauma.',
-      'Dentures':                       'Custom-made full and partial dentures to replace missing teeth.',
-      'Oral Surgery':                   'Tooth extractions, wisdom teeth removal, and minor surgical procedures.',
-      'Endodontics':                    'Root canal treatment to save infected or damaged teeth.',
-      'Periodontal Care':               'Treatment for gum disease, including deep cleaning and ongoing gum health management.',
-      'Oral and Maxillofacial Surgery': 'Surgical treatment of conditions affecting the mouth, jaw, and face.',
-      'Hygienist':                      'Professional scale and clean, stain removal, and personalised oral hygiene advice.',
-      'Scale & clean':                  'Professional scale and clean, stain removal, and personalised oral hygiene advice.',
-      'Free Teen Dental':                    'Free dental treatment for eligible youth (Year 9 to age 18), funded by Health NZ.',
-    };
-
-    const servicesHTML = dentist.services.map(s => {
-      const displayName = s === 'Hygienist' ? 'Hygienist: Scale & clean' : s;
-      return `
-      <div class="service-item">
-        <div class="service-item__icon">${serviceIcons[s] || '🦷'}</div>
-        <div class="service-item__content">
-          <div class="service-item__name">${displayName}</div>
-          <div class="service-item__desc">${serviceDescs[s] || `${s} provided by qualified dental professionals.`}</div>
-        </div>
-      </div>
-    `;
-    }).join('');
-
     // Opening hours
     let hoursHTML = '';
     if (dentist.hours) {
@@ -2288,10 +2333,22 @@ function matchTreatment(raw) {
 
     // Reviews rendered dynamically after profile HTML is set (supports sorting)
 
-    // Pricing table — always show, with empty state if no data
+    // Services & prices: the price table first, then other services as tags
     let pricingHTML = '';
-    const pricingRows = (dentist.pricing || []).filter(p => p.price && p.price !== '—' && !isPaymentMethod(p));
+    const allPricingRows = (dentist.pricing || []).filter(p => p.price && p.price !== '—' && !isPaymentMethod(p));
+    // Skip a "New patient offer" row that repeats a "$99 (new patients only)" checkup row
+    const dollars = p => (p.price.match(/\$[\d,.]+/) || [])[0];
+    const pricingRows = allPricingRows.filter(p => !(/^new patient offer$/i.test(p.service) && p !== getCheckupRow(dentist) &&
+      allPricingRows.some(q => q !== p && /new patients only/i.test(q.price) && dollars(q) === dollars(p))));
     const paymentRows = (dentist.pricing || []).filter(p => isPaymentMethod(p));
+    const serviceTags = getUnpricedServices(dentist.services, pricingRows);
+    const serviceTagsHTML = serviceTags.length ? `
+          <div class="service-tags">
+            <h3 class="service-tags__title">${pricingRows.length ? 'Also offers <span>(ask the clinic for prices)</span>' : 'Services offered'}</h3>
+            <div class="payment-pills">${serviceTags.map(tag => tag.desc
+              ? `<span class="payment-pill payment-pill--described" role="button" tabindex="0" aria-expanded="false"><span class="payment-pill__name">${tag.label} <span class="payment-pill__chevron">▾</span></span><span class="payment-pill__desc">${tag.desc}</span></span>`
+              : `<span class="payment-pill">${tag.label}</span>`).join('')}</div>
+          </div>` : '';
     if (pricingRows.length > 0) {
       await averagesReady;
       // Only the row the comparison was worked out from gets the label
@@ -2320,7 +2377,7 @@ function matchTreatment(raw) {
       }).join('');
       pricingHTML = `
         <div class="profile-section profile-section--pricing">
-          <h2 class="profile-section__title">Pricing</h2>
+          <h2 class="profile-section__title">Services &amp; prices</h2>
           <p style="font-size:.875rem;color:var(--clr-gray-500);margin-bottom:1rem;">Prices are indicative and may vary. Contact the practice for an exact quote.${dentist.pricesLastUpdated ? ` <span style="white-space:nowrap;">Last updated: ${new Date(dentist.pricesLastUpdated).toLocaleDateString('en-NZ', {month:'long',year:'numeric'})}</span>` : ''}</p>
           <div style="overflow-x: auto;">
             <table class="pricing-table">
@@ -2328,6 +2385,7 @@ function matchTreatment(raw) {
               <tbody>${rows}</tbody>
             </table>
           </div>
+          ${serviceTagsHTML}
           <div class="submit-nudge">
             <span class="submit-nudge__text">Price wrong or missing?</span>
             <button type="button" data-action="submit-info" data-type="price" class="submit-nudge__btn">Suggest a correction</button>
@@ -2338,9 +2396,9 @@ function matchTreatment(raw) {
       // Empty pricing state — placeholder for when we don't have data yet
       pricingHTML = `
         <div class="profile-section profile-section--pricing">
-          <h2 class="profile-section__title">Pricing</h2>
+          <h2 class="profile-section__title">Services &amp; prices</h2>
+          ${serviceTagsHTML}
           <div class="pricing-empty">
-            <div class="pricing-empty__icon">💰</div>
             <h4 class="pricing-empty__title">No prices listed on website</h4>
             <p class="pricing-empty__text">This practice hasn't published prices on their website. Contact them directly for a quote.</p>
             ${dentist.phone ? `<a href="tel:${dentist.phone.replace(/\s/g, '')}" data-dc-ev="phone_click" class="btn btn--outline btn--sm pricing-empty__btn">📞 Call for Pricing</a>` : ''}
@@ -2593,11 +2651,6 @@ function matchTreatment(raw) {
         <div class="profile-section profile-section--clinic-photo">
           <img src="${dentist.clinicPhotoUrl}" alt="${dentist.name}" class="profile-clinic-photo" loading="lazy" onerror="this.closest('.profile-section--clinic-photo').style.display='none'">
         </div>` : ''}
-
-        <div class="profile-section profile-section--services">
-          <h2 class="profile-section__title">Services</h2>
-          <div class="service-list">${servicesHTML}</div>
-        </div>
 
         ${pricingHTML}
 

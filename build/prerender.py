@@ -427,6 +427,10 @@ def card_html(clinic: dict, pricing: list, region: str) -> str:
     services     = [s.strip() for s in services_raw.split(",")]
     if "Teen Dental" in services:
         services = ["Teen Dental"] + [s for s in services if s != "Teen Dental"]
+    # Same wording as the cards app.js draws
+    if "General Dentistry" in services:
+        services = ["Exam / checkup" if s == "General Dentistry" else s
+                    for s in services if s != "Dental Exam & X-Rays"]
     cid          = clinic["id"]
 
     initials  = "".join(w[0] for w in name.split() if w)[:2].upper()

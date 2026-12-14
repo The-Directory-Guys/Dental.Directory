@@ -1356,7 +1356,6 @@ h4 {
 
 /* Per-section accent colours */
 .profile-section--about    { border-top-color: #0ea5e9; }
-.profile-section--services { border-top-color: #8b5cf6; }
 .profile-section--pricing  { border-top-color: #f59e0b; }
 .profile-section--hours    { border-top-color: #10b981; }
 .profile-section--team     { border-top-color: #ec4899; }
@@ -1374,7 +1373,6 @@ h4 {
 }
 
 .profile-section--about    .profile-section__title { border-bottom-color: rgba(14,165,233,.2); }
-.profile-section--services .profile-section__title { border-bottom-color: rgba(139,92,246,.2); }
 .profile-section--pricing  .profile-section__title { border-bottom-color: rgba(245,158,11,.2); }
 .profile-section--hours    .profile-section__title { border-bottom-color: rgba(16,185,129,.2); }
 .profile-section--team     .profile-section__title { border-bottom-color: rgba(236,72,153,.2); }
@@ -1398,48 +1396,30 @@ h4 {
 .profile-desc a { color: var(--clr-navy); text-decoration: underline; text-underline-offset: 2px; }
 .profile-desc a:hover { color: var(--clr-teal); }
 
-/* Services list */
-.service-list {
-    display: grid;
-    gap: var(--sp-4);
+/* Services & prices: services without a listed price */
+.service-tags {
+    margin: var(--sp-6) 0;
 }
 
-.service-item {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--sp-4);
-    padding: var(--sp-4);
-    border-radius: var(--radius-lg);
-    background: var(--clr-gray-50);
-}
-
-.service-item__icon {
-    width: 40px;
-    height: 40px;
-    border-radius: var(--radius-md);
-    background: var(--clr-teal-glow);
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    font-size: var(--fs-lg);
-}
-
-.service-item__content {
-    flex: 1;
-    min-width: 0;
-}
-
-.service-item__name {
+.service-tags__title {
+    font-size: var(--fs-base);
     font-weight: 600;
     color: var(--clr-navy);
-    margin-bottom: var(--sp-1);
-    overflow-wrap: break-word;
+    margin-bottom: var(--sp-3);
 }
 
-.service-item__desc {
+.service-tags__title span {
+    font-weight: 400;
     font-size: var(--fs-sm);
     color: var(--clr-gray-500);
-    overflow-wrap: break-word;
+}
+
+.service-tags .payment-pill__name {
+    font-weight: 500;
+}
+
+.service-tags .payment-pills {
+    align-items: flex-start;
 }
 
 /* Hours table */
@@ -2091,16 +2071,10 @@ h4 {
 /* Empty pricing state */
 .pricing-empty {
     text-align: center;
-    padding: var(--sp-10) var(--sp-6);
+    padding: var(--sp-6);
     background: var(--clr-gray-50);
     border: 2px dashed var(--clr-gray-200);
     border-radius: var(--radius-xl);
-}
-
-.pricing-empty__icon {
-    font-size: 2.5rem;
-    margin-bottom: var(--sp-4);
-    opacity: .7;
 }
 
 .pricing-empty__title {
