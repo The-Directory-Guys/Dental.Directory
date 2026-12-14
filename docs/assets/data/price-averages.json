@@ -13,8 +13,8 @@
       "clinics": 2
     },
     "Auckland City": {
-      "avg": 112.4,
-      "clinics": 44
+      "avg": 113.4,
+      "clinics": 41
     },
     "Blenheim": {
       "avg": 99.0,
@@ -121,16 +121,16 @@
       "clinics": 5
     },
     "Nelson": {
-      "avg": 103.7,
-      "clinics": 6
+      "avg": 104.6,
+      "clinics": 5
     },
     "New Plymouth": {
       "avg": 114.5,
       "clinics": 4
     },
     "North Shore": {
-      "avg": 101.2,
-      "clinics": 27
+      "avg": 101.3,
+      "clinics": 26
     },
     "Oamaru": {
       "avg": 99.0,
@@ -145,8 +145,8 @@
       "clinics": 1
     },
     "Palmerston North": {
-      "avg": 98.3,
-      "clinics": 6
+      "avg": 98.2,
+      "clinics": 5
     },
     "Paraparaumu": {
       "avg": 131.9,
@@ -247,8 +247,8 @@
   },
   "regions": {
     "Auckland": {
-      "avg": 103.5,
-      "clinics": 111
+      "avg": 103.7,
+      "clinics": 107
     },
     "Bay of Plenty": {
       "avg": 123.2,
@@ -263,16 +263,16 @@
       "clinics": 7
     },
     "Manawatū-Whanganui": {
-      "avg": 100.3,
-      "clinics": 11
+      "avg": 100.4,
+      "clinics": 10
     },
     "Marlborough": {
       "avg": 99.0,
       "clinics": 1
     },
     "Nelson & Tasman": {
-      "avg": 114.6,
-      "clinics": 7
+      "avg": 117.2,
+      "clinics": 6
     },
     "Northland": {
       "avg": 110.2,
