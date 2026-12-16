@@ -175,7 +175,7 @@ async function fetchSingleClinicPricing(clinicId) {
     let hasMore = true;
 
     while (hasMore) {
-      const url = `${SUPABASE_URL}/rest/v1/scraped_prices?clinic_id=eq.${clinicId}&select=treatment,price_label,notes&order=id&limit=1000&offset=${offset}`;
+      const url = `${SUPABASE_URL}/rest/v1/scraped_prices?clinic_id=eq.${clinicId}&select=treatment,price_label,notes,price_updated&order=id&limit=1000&offset=${offset}`;
       
       const response = await fetch(url, {
         headers: {
@@ -195,7 +195,8 @@ async function fetchSingleClinicPricing(clinicId) {
         allPricing.push({
           service: row.treatment || 'Other',
           price: row.price_label || '—',
-          notes: row.notes || ''
+          notes: row.notes || '',
+          updated: row.price_updated || ''
         });
       });
 

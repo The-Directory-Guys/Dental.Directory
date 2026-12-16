@@ -1925,6 +1925,7 @@ h4 {
 .pricing-table .price-cmp {
     display: table;
     margin: 4px 0 0;
+    white-space: nowrap;
 }
 
 .price-cmp--below {
@@ -2030,11 +2031,21 @@ h4 {
     color: var(--clr-navy);
 }
 
-.pricing-table tbody td:last-child {
+.pricing-table tbody td:nth-child(2) {
     text-align: left;
     font-weight: 700;
     color: var(--clr-teal-dark);
+    min-width: 170px;
+}
+
+.pricing-table tbody .pricing-table__date,
+.pricing-table thead th:last-child {
     white-space: nowrap;
+}
+
+.pricing-table tbody .pricing-table__date {
+    font-size: var(--fs-xs);
+    color: var(--clr-gray-500);
 }
 
 @media (max-width: 600px) {
@@ -2048,11 +2059,16 @@ h4 {
     .pricing-table tbody td:first-child {
         padding-top: var(--sp-3);
     }
-    .pricing-table tbody td:last-child {
-        padding-bottom: var(--sp-3);
+    .pricing-table tbody td:nth-child(2) {
         font-size: var(--fs-base);
         white-space: normal;   /* long prices wrap instead of running off the side */
     }
+    .pricing-table tbody .pricing-table__date {
+        padding-top: 0;
+        padding-bottom: var(--sp-3);
+    }
+    .pricing-table tbody .pricing-table__date:empty { display: none; }
+    .pricing-table tbody .pricing-table__date::before { content: 'Last updated: '; }
     .pricing-table tbody tr {
         display: block;
         border-bottom: 1px solid var(--clr-gray-100);
